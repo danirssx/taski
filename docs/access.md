@@ -39,3 +39,23 @@ La frontera común `TeamAccess.authenticate` acepta `Authorization: Bearer <cód
 Cambiar el código invalida tanto sesiones antiguas como credenciales de agentes. No se coloca el código en URLs o argumentos de herramientas. Cliente y responsable del ticket siguen siendo datos separados del actor.
 
 Si el mantenedor delega cerrar tickets concretos, puede configurar TASKI_AGENT_COMPLETION_GRANTS solo en servidor, con JSON como `{"reference":"encargo-001","members":{"alex":["DEMO-001"]}}`. Los miembros deben estar configurados y los códigos respetar el prefijo del proyecto; no se aceptan comodines ni grants por cabecera/cuerpo. El núcleo comprueba la lista al operar un ticket existente con destino `done` y la auditoría conserva la referencia de autorización, sin cambiar agentsCanComplete global. Esta opción no verifica identidad individual: cualquiera con el código compartido puede elegir una persona, tal como define el alcance inicial.
+
+### Cierre por PR mergeado
+
+Un agente también puede cerrar un ticket existente si su PR de GitHub está mergeado. Lo comprueba el servidor: el agente no puede declararlo. La regla se activa con dos valores del Worker, y si falta cualquiera de los dos todo sigue como antes:
+
+- `TASKI_GITHUB_TOKEN` (secreto): un token de GitHub de solo lectura, con *Pull requests: Read* en los repositorios de la lista. Un *fine-grained token* limitado a esos repositorios es suficiente.
+- `TASKI_MERGED_PR_COMPLETION`: JSON con los repositorios y las ramas base admitidas, por ejemplo `{"repos":["example-org/demo-app"],"baseBranches":["develop","main"]}`. Los repositorios van como `owner/repo` exacto (sin distinguir mayúsculas). Las ramas se comparan tal cual. No se aceptan comodines ni owners sin repositorio; si la lista es inválida, el cierre responde `CONFIGURATION_REQUIRED` y no cambia nada.
+
+Al pedir `status: "done"`, el núcleo usa el `prUrl` del cambio o, si el cambio no lo trae, el del ticket. Solo admite `https://github.com/<owner>/<repo>/pull/<n>` de un repositorio de la lista; con cualquier otro no consulta GitHub. Después pide el PR a la API de GitHub, con un timeout de 5 s y sin seguir redirecciones, y acepta el cierre si `merged` es verdadero y la rama base está en la lista. Si algo falla, responde `REVIEW_REQUIRED` (HTTP 403, o `isError` en MCP) con el motivo en `message`, como «not merged (still open)», «merged into release, which is not in the server's base branch list» o «GitHub did not answer within 5 s», y no guarda cambios parciales. El token no aparece en respuestas, errores ni auditoría.
+
+La auditoría guarda `actor.authorizationRef` como `github-pr:<owner>/<repo>#<n>` y, en `changes.completionAuthorization`, el PR, el repositorio, la rama base, el sha del merge, `mergedAt` y quién lo mergeó. El recibo incluye `completionAuthorization` en `changed`. No cambia `agentsCanComplete`, no afecta a las personas desde la web y crear un ticket directamente en `done` sigue exigiendo revisión. La [decisión](decisions/cierre-por-pr-mergeado.md) explica los límites: entre otros, Taski no comprueba que el PR corresponda a ese ticket.
+
+Para activarlo en una instalación desplegada:
+
+```sh
+npm exec -- wrangler secret put TASKI_GITHUB_TOKEN --config wrangler.deploy.local.jsonc
+npm exec -- wrangler secret put TASKI_MERGED_PR_COMPLETION --config wrangler.deploy.local.jsonc
+```
+
+Si tus despliegues usan `--secrets-file`, añade también ambos valores al archivo privado de secretos. En local, ponlos en `.dev.vars`.

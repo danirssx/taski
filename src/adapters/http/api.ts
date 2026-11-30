@@ -16,14 +16,16 @@ import { runtime } from "../worker/runtime.ts";
 import { errorResponse, jsonBody } from "./body.ts";
 import { attachments } from "./attachments.ts";
 import { D1Attachments } from "../storage/d1-attachments.ts";
+import { mergedPullRequests } from "../github/merged-pull-requests.ts";
+import type { MergedPullRequestEnvironment } from "../github/merged-pull-requests.ts";
 
-export async function api(request: Request, env: AccessEnvironment & { ATTACHMENTS?: R2Bucket }, config: InstallationConfig): Promise<Response> {
+export async function api(request: Request, env: AccessEnvironment & MergedPullRequestEnvironment & { ATTACHMENTS?: R2Bucket }, config: InstallationConfig): Promise<Response> {
   try {
     const actor = await new TeamAccess(env, config).authenticate(request, "http");
     const url = new URL(request.url);
     const parts = url.pathname.split("/").filter(Boolean).map(decodeURIComponent);
     const areas = new AreaPlanService(new D1AreaPlanRepository(env.DB), config, runtime);
-    const tickets = new TicketService(new D1TicketRepository(env.DB), config, runtime, () => areas.states());
+    const tickets = new TicketService(new D1TicketRepository(env.DB), config, runtime, () => areas.states(), mergedPullRequests(env));
     if (parts[2] === "tickets" && parts[4] === "attachments" && (parts.length === 5 || parts.length === 6)) {
       const ticket = await tickets.get(parts[3]!);
       return await attachments(request, new D1Attachments(env.DB), env.ATTACHMENTS, ticket, parts[5], actor);

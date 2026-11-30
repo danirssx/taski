@@ -1,2 +1,5 @@
 # Local example only. Replace with your team's chosen code; keep .dev.vars out of Git.
 TASKI_TEAM_ACCESS_CODE=local-taski-example-change-me
+# Optional: let agents complete tickets whose GitHub PR is merged (docs/access.md).
+# TASKI_GITHUB_TOKEN=github_pat_read_only_pull_requests
+# TASKI_MERGED_PR_COMPLETION={"repos":["example-org/demo-app"],"baseBranches":["develop"]}

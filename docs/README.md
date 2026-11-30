@@ -35,6 +35,7 @@ Estado: núcleo persistente, acceso de equipo, API y cliente TypeScript disponib
 - [Referencias de diseño](design-references.md)
 - [Dirección visual v3 aceptada](design-direction.md)
 - [Decisiones de B0 y criterios por bloque](decisions/b0.md)
+- [Cierre por PR mergeado](decisions/cierre-por-pr-mergeado.md)
 - [Auditoría histórica de Linear y límites de evidencia](benchmarks/linear-baseline.md)
 - [Ejecutar el spike local con fixtures](../experiments/b0/README.md)
 - [Contrato de ocho herramientas y ejemplos](benchmarks/contract.md)

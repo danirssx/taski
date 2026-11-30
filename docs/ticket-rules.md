@@ -4,7 +4,7 @@
 
 El título es obligatorio (máximo 240 caracteres); descripción hasta 100000 y comentario hasta 20000. Estados: todo/in_progress/in_review/done; tipos task/feedback. Los miembros y áreas se validan por ID configurado. El actor elegido y el responsable son datos distintos; el nombre del actor se toma del contexto de instalación, no de un campo enviado por un consumidor.
 
-Los agentes pasan a in_review por defecto. `done` exige persona, política global explícita o una delegación de alcance limitado en contexto de aplicación confiable. Las peticiones de mutación no aceptan grants, actor, código, URL, timestamps o identidad nuevos. El adaptador de acceso será responsable de construir ese contexto en B4. La identidad inicial es declarada.
+Los agentes pasan a in_review por defecto. `done` exige persona, política global explícita o una delegación de alcance limitado en contexto de aplicación confiable. Esa delegación puede ser un grant por ticket o un [PR de GitHub mergeado que comprueba el servidor](access.md#cierre-por-pr-mergeado) mediante el puerto `MergedPullRequestVerifier`. Esa comprobación se hace al final, antes del commit. Las peticiones de mutación no aceptan grants, actor, código, URL, timestamps o identidad nuevos. El adaptador de acceso será responsable de construir ese contexto en B4. La identidad inicial es declarada.
 
 Convertir feedback a tarea y resaltar no cambian ID, código, URL o conversación. Un patch exige una coincidencia única y no puede combinarse con reemplazo completo de descripción. Cambiar estado y añadir un avance se prepara como una sola mutación para el repositorio.
 

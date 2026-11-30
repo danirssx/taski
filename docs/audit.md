@@ -2,7 +2,7 @@
 
 El adaptador D1 implementa el puerto de `TicketService`. Cada mutación ejecuta un solo `db.batch`: reserva de reintento, alta/edición del ticket, comentario opcional, evento y recibo confirmado. [D1 documenta batches transaccionales con rollback](https://developers.cloudflare.com/d1/worker-api/d1-database/). No se usa BEGIN/COMMIT manual ni un contador en memoria.
 
-La actividad contiene secuencia, ticket/versión, snapshot del actor declarado (miembro/nombre/canal/cliente), hora del servidor y cambios antes/después. Crear también queda auditado. Los patches guardan el cambio concreto, sin repetir ambos textos; el contenido completo permanece accesible por ticket. Los comentarios guardan el mismo actor/hora y versión de la mutación. Solo son append-only: no se implementa edición/retirada silenciosa.
+La actividad contiene secuencia, ticket/versión, snapshot del actor declarado (miembro/nombre/canal/cliente), hora del servidor y cambios antes/después. Un cierre autorizado añade `authorizationRef` al actor; si lo autorizó un [PR mergeado](access.md#cierre-por-pr-mergeado), los cambios incluyen además `completionAuthorization` con el PR, el sha del merge, `mergedAt` y quién lo mergeó. Crear también queda auditado. Los patches guardan el cambio concreto, sin repetir ambos textos; el contenido completo permanece accesible por ticket. Los comentarios guardan el mismo actor/hora y versión de la mutación. Solo son append-only: no se implementa edición/retirada silenciosa.
 
 IDs, hash de petición y reloj se generan en el adaptador de runtime del servidor, no en campos editables del consumidor. La identidad sigue siendo seleccionada, no autenticación individual. El repositorio fija la identidad del proyecto y rechaza usar su base con otro prefijo/ID.
 

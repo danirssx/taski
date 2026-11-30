@@ -31,7 +31,7 @@ Todos son obligatorios salvo `timezone`; el preset demo muestra los valores inic
 | defaultAreaId | ID de una de las áreas | Referencia validada; no puede apuntar a un área inexistente. |
 | statusLabels | Claves exactas todo/in_progress/in_review/done | Rótulos de 1–64 caracteres; cambiar texto conserva el ID de estado. |
 | typeLabels | Claves exactas task/feedback | Rótulos de 1–64 caracteres; tipos separados de estados. |
-| policy.agentsCanComplete | Booleano; demo/studio usan false | El núcleo aplica la política y audita las mutaciones de HTTP/MCP. La delegación de cierre de tickets concretos se configura en servidor según la guía de acceso. |
+| policy.agentsCanComplete | Booleano; demo/studio usan false | El núcleo aplica la política y audita las mutaciones de HTTP/MCP. La delegación de cierre de tickets concretos y el [cierre por PR mergeado](access.md#cierre-por-pr-mergeado) se configuran en el servidor, no en este esquema. |
 | brand.name | Texto de 1–100 caracteres | Identidad de presentación, independiente del proyecto. |
 | brand.accentLight / accentDark | Color hex de seis dígitos | Acento para cada tema. El parser valida formato; revisar contraste visual al crear un tema. |
 
@@ -45,6 +45,17 @@ Los textos se recortan en sus extremos; los IDs/prefijo exigen su formato exacto
 4. Conserva los cambios de configuración/tema fuera del núcleo. Para un fork público usa ejemplos ficticios; los presets y secretos reales de una instalación no se publican como configuración compartida.
 
 No se guarda el código de acceso en el preset. B4 lo recibirá por secretos del Worker y configuración local excluida de Git. Tampoco hay account ID, bucket o base reales en los presets.
+
+## Valores del Worker fuera del esquema
+
+Algunos valores van solo en el servidor, como variables o secretos del Worker, y nunca en presets, `TASKI_INSTALLATION_JSON` ni variables VITE:
+
+| Nombre | Tipo | Efecto |
+| --- | --- | --- |
+| `TASKI_TEAM_ACCESS_CODE` | Secreto, obligatorio | Código compartido del [acceso de equipo](access.md). |
+| `TASKI_AGENT_COMPLETION_GRANTS` | JSON, opcional | Delegación de cierre de tickets concretos a agentes. |
+| `TASKI_GITHUB_TOKEN` | Secreto, opcional | Token de GitHub de solo lectura de PRs para el [cierre por PR mergeado](access.md#cierre-por-pr-mergeado). Sin él, la regla está apagada. |
+| `TASKI_MERGED_PR_COMPLETION` | JSON, opcional | `{"repos":["owner/repo"],"baseBranches":["develop"]}`: repositorios y ramas base cuyos PRs mergeados permiten a un agente cerrar. Sin él, la regla está apagada. |
 
 ## Compatibilidad cuando existan datos
 

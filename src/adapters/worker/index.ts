@@ -9,8 +9,9 @@ import type { AccessEnvironment } from "../access/team-access.ts";
 import { errorResponse } from "../http/body.ts";
 import { api } from "../http/api.ts";
 import { mcp } from "../mcp/server.ts";
+import type { MergedPullRequestEnvironment } from "../github/merged-pull-requests.ts";
 
-interface Env extends AccessEnvironment {
+interface Env extends AccessEnvironment, MergedPullRequestEnvironment {
   DB: D1Database;
   ASSETS?: Fetcher;
   ATTACHMENTS?: R2Bucket;

@@ -17,6 +17,8 @@ import type { AccessEnvironment } from "../access/team-access.ts";
 import type { InstallationConfig } from "../../config/types.ts";
 import { errorResponse, sameOrigin } from "../http/body.ts";
 import { runtime } from "../worker/runtime.ts";
+import { mergedPullRequests } from "../github/merged-pull-requests.ts";
+import type { MergedPullRequestEnvironment } from "../github/merged-pull-requests.ts";
 
 const validator = new CfWorkerJsonSchemaValidator();
 const tools = definitions.map((definition) => ({ ...definition,
@@ -25,7 +27,7 @@ const tools = definitions.map((definition) => ({ ...definition,
 }));
 const reads = new Set(["get_project", "list_tickets", "get_ticket", "list_activity", "list_areas", "get_summary", "list_horizon", "get_horizon"]);
 
-export async function mcp(request: Request, env: AccessEnvironment, config: InstallationConfig): Promise<Response> {
+export async function mcp(request: Request, env: AccessEnvironment & MergedPullRequestEnvironment, config: InstallationConfig): Promise<Response> {
   try {
     sameOrigin(request);
     const host = new URL(config.project.baseUrl).hostname;
@@ -36,7 +38,7 @@ export async function mcp(request: Request, env: AccessEnvironment, config: Inst
     }
     const actor = await new TeamAccess(env, config).authenticate(request, "mcp");
     const areas = new AreaPlanService(new D1AreaPlanRepository(env.DB), config, runtime);
-    const operations = new Operations(new TicketService(new D1TicketRepository(env.DB), config, runtime, () => areas.states()), config,
+    const operations = new Operations(new TicketService(new D1TicketRepository(env.DB), config, runtime, () => areas.states(), mergedPullRequests(env)), config,
       areas, new SummaryService(new D1SummaryRepository(env.DB), areas, config, runtime),
       new HorizonService(new D1HorizonRepository(env.DB), config, runtime));
     const handler = createMcpHandler(() => {

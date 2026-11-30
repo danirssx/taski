@@ -10,6 +10,21 @@ export interface ProjectContext {
   readonly policy: { readonly agentsCanComplete: boolean };
 }
 export interface Runtime { id(): string; now(): string; hash(value: string): Promise<string> }
+/** Server-verified evidence that the ticket's GitHub PR is merged; recorded with the completing mutation. */
+export interface MergedPullRequest {
+  /** Short audit reference for the actor snapshot, e.g. `github-pr:owner/repo#12` (at most 128 characters). */
+  readonly reference: string;
+  readonly evidence: {
+    readonly kind: "github_merged_pr"; readonly prUrl: string; readonly repository: string; readonly number: number;
+    readonly baseBranch: string; readonly mergeCommitSha: string; readonly mergedAt: string; readonly mergedBy: string;
+  };
+}
+/**
+ * Server-side port that lets an agent complete a ticket whose linked PR is merged. Implementations fail closed:
+ * any doubt (no PR, not merged, repository or base branch outside the configured list, GitHub unavailable)
+ * rejects with REVIEW_REQUIRED and a message saying why. Absent when the installation has not configured it.
+ */
+export interface MergedPullRequestVerifier { verify(prUrl: string | null): Promise<MergedPullRequest> }
 export interface ListQuery {
   limit: number; afterNumber: number; afterCreatedAt?: string; order?: "recent";
   status?: string; assigneeId?: string | null; areaId?: string; type?: string;
@@ -43,8 +58,12 @@ export class TicketService {
   readonly runtime: Runtime;
   /** Track states (archived/deleted) when the installation tracks them; absent in plain ticket tests. */
   readonly trackStates: (() => Promise<ReadonlyMap<string, string>>) | undefined;
-  constructor(repository: TicketRepository, context: ProjectContext, runtime: Runtime, trackStates?: () => Promise<ReadonlyMap<string, string>>) {
+  /** Merged-PR completion rule configured on the server; absent means agents complete only through policy or grants. */
+  readonly mergedPullRequests: MergedPullRequestVerifier | undefined;
+  constructor(repository: TicketRepository, context: ProjectContext, runtime: Runtime, trackStates?: () => Promise<ReadonlyMap<string, string>>,
+    mergedPullRequests?: MergedPullRequestVerifier) {
     this.repository = repository; this.context = context; this.runtime = runtime; this.trackStates = trackStates;
+    this.mergedPullRequests = mergedPullRequests;
   }
 
   /** New work never goes to an archived or deleted track; tickets already there keep their area. */
@@ -99,9 +118,12 @@ export class TicketService {
     return changes;
   }
 
-  private completion(status: string, actor: Actor, key?: string): void {
-    if (status === "done" && actor.kind === "agent" && !this.context.policy.agentsCanComplete
-        && !(key && actor.completionFor?.includes(key))) throw new TaskiError("REVIEW_REQUIRED");
+  /** Returns "merged_pr" when only a server-verified merged PR can still authorize an agent's completion. */
+  private completion(status: string, actor: Actor, key?: string): "allowed" | "merged_pr" {
+    if (status !== "done" || actor.kind !== "agent" || this.context.policy.agentsCanComplete
+        || (key && actor.completionFor?.includes(key))) return "allowed";
+    if (key && this.mergedPullRequests) return "merged_pr";
+    throw new TaskiError("REVIEW_REQUIRED");
   }
 
   private async request(operation: string, args: Record<string, unknown>, actorInput: Actor) {
@@ -184,7 +206,7 @@ export class TicketService {
       changes.description = before.description.replace(patch.find, patch.replace);
       text(changes.description, "description", 100000, true);
     }
-    if (changes.status !== undefined) this.completion(changes.status, request.actor, before.key);
+    const needsMergedPr = changes.status !== undefined && this.completion(changes.status, request.actor, before.key) === "merged_pr";
     if (changes.areaId !== before.areaId) await this.activeArea(changes.areaId);
     const delta: Record<string, unknown> = {};
     for (const key of editable) if (key in changes && before[key] !== changes[key]) delta[key] = { before: before[key], after: changes[key] };
@@ -192,8 +214,15 @@ export class TicketService {
     const commentEntry = comment ? { id: this.runtime.id(), body: comment } : null;
     if (commentEntry) delta.commentAdded = commentEntry;
     if (!Object.keys(delta).length) throw new TaskiError("EMPTY_UPDATE");
+    let actor = request.actor;
+    if (needsMergedPr) {
+      // Verified last, after every local check, and before anything is written: a rejection saves nothing.
+      const merged = await this.mergedPullRequests!.verify("prUrl" in changes ? changes.prUrl ?? null : before.prUrl);
+      actor = { ...actor, authorizationRef: text(merged.reference, "authorizationRef", 128) };
+      delta.completionAuthorization = merged.evidence;
+    }
     const at = this.runtime.now();
-    return this.repository.commit({ ...request, create: false, operation, expectedVersion,
+    return this.repository.commit({ ...request, actor, create: false, operation, expectedVersion,
       ticket: { ...before, ...changes, version: before.version + 1, updatedAt: at }, changes: delta, comment: commentEntry, at });
   }
 
