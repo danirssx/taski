@@ -121,7 +121,9 @@ button.summary-track__name:hover, button.summary-track__next:hover { text-decora
 /* Sidebar track list */
 .sidebar-tracks { margin-top: 22px; min-height: 0; display: flex; flex-direction: column; }
 .sidebar-tracks h2 { margin: 0 0 6px; padding: 0 9px; font-size: 9px; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
-.sidebar-tracks ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; overflow-y: auto; }
+/* One column as wide as the sidebar: an auto column grew to the longest name and pushed bars out of view. */
+.sidebar-tracks ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; overflow-y: auto; overflow-x: hidden; }
+.sidebar-tracks li { min-width: 0; }
 .sidebar-tracks .button {
   display: flex; align-items: center; gap: 7px; width: 100%; min-height: 32px; padding: 0 9px;
   font-size: 12px; color: var(--muted); text-align: left; background: transparent;
