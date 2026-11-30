@@ -212,8 +212,8 @@ export function Workspace({ client, access, member, theme, onTheme, onExpired, o
   openTrack.current = (id) => { if (!capture.busy && !capture.recording && !capture.attempt) selectView("track", id); };
   return <div className="app" data-detail={route.selected ? "open" : undefined}>
     <WorkspaceSidebar brand={brandName} project={projectName} members={list.project?.members ?? access?.members ?? []}
-      account={compact ? <><GoToButton compact onOpen={() => goTo.current?.open()} /><WorkspaceMobileAccount {...account} /></> : null}
-      search={compact ? null : <GoToButton compact={false} onOpen={() => goTo.current?.open()} />}
+      account={compact ? <><GoToButton compact onOpen={(trigger) => goTo.current?.open(trigger)} /><WorkspaceMobileAccount {...account} /></> : null}
+      search={compact ? null : <GoToButton compact={false} onOpen={(trigger) => goTo.current?.open(trigger)} />}
       view={view} disabled={capture.busy || capture.recording || !!capture.attempt} onView={(next) => selectView(next, area)}
       tracks={!compact && <SidebarTracks tracks={tracks} active={trackView ? trackId : undefined}
         disabled={capture.busy || capture.recording || !!capture.attempt} onOpen={(id) => selectView("track", id)} />} />

@@ -5,7 +5,8 @@ import { operationError } from "../access/use-team-session.ts";
 import { healthLabels } from "../summary/format.ts";
 import { WorkspaceIcon } from "../shared/marks.tsx";
 
-export interface GoToHandle { open: () => void }
+/** `returnTo` is where focus goes back on close; Safari does not focus a clicked button, so the trigger passes itself. */
+export interface GoToHandle { open: (returnTo?: HTMLElement) => void }
 type Result = { kind: "track"; track: TrackSummary } | { kind: "doc"; doc: HorizonSummary } | { kind: "ticket"; ticket: WorkSummary };
 
 /** Accent- and case-insensitive match for track names typed in Spanish. */
@@ -32,9 +33,9 @@ export const GoTo = forwardRef<GoToHandle, {
   const id = useId();
 
   useImperativeHandle(ref, () => ({
-    open() {
+    open(returnTo?: HTMLElement) {
       if (dialog.current?.open) { input.current?.select(); return; }
-      returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      returnFocus.current = returnTo ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
       setQuery(""); setTickets([]); setError(""); setActive(0);
       dialog.current?.showModal();
       input.current?.focus();
@@ -151,10 +152,10 @@ export const GoTo = forwardRef<GoToHandle, {
 });
 
 /** Sidebar trigger; the same palette opens with ⌘K or Ctrl+K. */
-export function GoToButton({ onOpen, compact }: { onOpen: () => void; compact: boolean }) {
+export function GoToButton({ onOpen, compact }: { onOpen: (trigger: HTMLElement) => void; compact: boolean }) {
   const mac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
   return <Button className="go-to-trigger" aria-haspopup="dialog" aria-keyshortcuts={mac ? "Meta+K" : "Control+K"}
-    aria-label={compact ? "Buscar o ir a" : undefined} onClick={onOpen}>
+    aria-label={compact ? "Buscar o ir a" : undefined} onClick={(event) => onOpen(event.currentTarget)}>
     <WorkspaceIcon name="search" />
     {!compact && <><span>Buscar o ir a…</span><kbd aria-hidden="true">{mac ? "⌘K" : "Ctrl K"}</kbd></>}
   </Button>;
