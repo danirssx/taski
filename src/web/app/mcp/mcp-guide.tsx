@@ -73,10 +73,13 @@ export function McpGuide({ baseUrl, memberId }: { baseUrl: string | undefined; m
           <div className="mcp-guide__clients" role="group" aria-label="Cliente MCP">
             <Button variant="secondary" aria-pressed={client === "codex"} onClick={() => choose("codex")}>Codex</Button>
             <Button variant="secondary" aria-pressed={client === "claude"} onClick={() => choose("claude")}>Claude Code</Button>
+            <Button variant="secondary" aria-pressed={client === "gemini"} onClick={() => choose("gemini")}>Gemini CLI</Button>
           </div>
           {client === "codex"
             ? <p>Añade este bloque a <code>~/.codex/config.toml</code>. Si ya tienes un bloque <code>[mcp_servers.taski]</code>, reemplázalo.</p>
-            : <p>Guarda esta configuración en <code>.mcp.json</code> en la raíz del proyecto. Si el archivo ya existe, añade <code>taski</code> dentro de <code>mcpServers</code>.</p>}
+            : client === "claude"
+              ? <p>Guarda esta configuración en <code>.mcp.json</code> en la raíz del proyecto. Si el archivo ya existe, añade <code>taski</code> dentro de <code>mcpServers</code>.</p>
+              : <p>Guarda esta configuración en <code>.gemini/settings.json</code> en la raíz del proyecto o en <code>~/.gemini/settings.json</code> para tu usuario. Si ya existe, añade <code>taski</code> dentro de <code>mcpServers</code>. Abre Gemini en una carpeta de confianza y reinicia la sesión.</p>}
           <div className="mcp-guide__snippet">
             <div className="mcp-guide__copy">
               <Button variant="primary" onClick={() => void copy()}>Copiar configuración</Button>

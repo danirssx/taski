@@ -90,7 +90,7 @@ Playwright inicia el [servidor de fixtures](../scripts/serve-browser-fixture.mjs
 
 ## Conectar MCP desde el encabezado
 
-Entra a Taski y pulsa **Conectar MCP** debajo de la navegación. La guía muestra el endpoint de la instalación y el ID del miembro que seleccionaste. Elige **Codex** o **Claude Code** y copia la configuración al archivo indicado.
+Entra a Taski y pulsa **Conectar MCP** debajo de la navegación. La guía muestra el endpoint de la instalación y el ID del miembro que seleccionaste. Elige **Codex**, **Claude Code** o **Gemini CLI** y copia la configuración al archivo indicado. Gemini usa `httpUrl` y requiere abrir el proyecto como carpeta de confianza.
 
 Carga el código compartido en `TASKI_CODE` en la terminal que abre el cliente. La guía incluye un comando para Bash o Zsh que lee el código sin mostrarlo. Las configuraciones usan la referencia a esa variable. Para comprobar, pide al cliente que ejecute `get_project` y te diga el nombre del proyecto. Después puedes pedirle que liste tus tickets pendientes.
 
