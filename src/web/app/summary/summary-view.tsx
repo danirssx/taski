@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { ReactNode } from "react";
 import type { ProjectResult, ProjectSummary, TrackSummary } from "../../../client/index.ts";
 import { Button, StatusMessage } from "../../components.tsx";
 import { WorkspaceIcon } from "../shared/marks.tsx";
@@ -17,6 +18,9 @@ function saveSort(sort: SummarySort) {
 }
 
 export interface SummaryNavigation {
+  /** Archive/delete menu for a track row, and restore for archived tracks. */
+  renderActions?: (areaId: string) => ReactNode;
+  onRestore?: (areaId: string) => void;
   onOpenTrack: (areaId: string) => void;
   onOpenTicket: (key: string) => void;
   onReview: () => void;
@@ -148,6 +152,7 @@ function Tracks({ summary, navigation }: { summary: ProjectSummary; navigation: 
           <span><span><strong>{track.percent}%</strong> · {track.done}/{track.total}</span><span>{track.remaining} por hacer</span></span>
         </div>
         <HealthChip health={track.health} />
+        <div className="summary-track__actions">{navigation.renderActions?.(track.id)}</div>
       </li>)}
     </ul>
     <p className="summary-legend">
@@ -156,6 +161,14 @@ function Tracks({ summary, navigation }: { summary: ProjectSummary; navigation: 
       <span><span className="summary-legend__swatch" data-part="todo" />Por hacer</span>
       <span>El color sigue el estado del track.</span>
     </p>
+    {(summary.archived ?? []).length > 0 && <details className="summary-archived">
+      <summary>Tracks archivados <span className="group-count">{summary.archived.length}</span></summary>
+      <ul>{summary.archived.map((track) => <li key={track.id}>
+        <button type="button" className="summary-track__name" onClick={() => navigation.onOpenTrack(track.id)}>{track.label}</button>
+        <span>{track.percent}% · {track.done}/{track.total}</span>
+        {navigation.onRestore && <Button variant="secondary" onClick={() => navigation.onRestore!(track.id)}>Restaurar</Button>}
+      </li>)}</ul>
+    </details>}
   </section>;
 }
 

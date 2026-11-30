@@ -5,8 +5,13 @@ export const priorities = [1, 2, 3] as const;
 export type Priority = typeof priorities[number];
 export const defaultPriority: Priority = 2;
 
+/** active: shown everywhere. archived: hidden with its tickets kept, restorable. deleted: gone; its tickets were moved. */
+export const trackStates = ["active", "archived", "deleted"] as const;
+export type TrackState = typeof trackStates[number];
+
 export interface AreaPlan {
   areaId: string;
+  state: TrackState;
   priority: Priority;
   /** Calendar date in the installation, `YYYY-MM-DD`, or null when the track has no deadline. */
   targetDate: string | null;
@@ -19,7 +24,7 @@ export type AreaPlanChanges = Partial<Pick<AreaPlan, "priority" | "targetDate">>
 export interface AreaReceipt { areaId: string; version: number; changed: string[] }
 
 export function unplanned(areaId: string): AreaPlan {
-  return { areaId, priority: defaultPriority, targetDate: null, version: 0, updatedBy: null, updatedAt: null };
+  return { areaId, state: "active", priority: defaultPriority, targetDate: null, version: 0, updatedBy: null, updatedAt: null };
 }
 
 export function priority(value: unknown): Priority {

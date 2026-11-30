@@ -69,6 +69,16 @@ function Areas({ rows, context, searching, plans }: {
     const finished = group.filter((row) => row.status === "done");
     const active = group.filter((row) => row.status !== "done");
     const track = plans?.tracks.get(id);
+    // An archived track keeps its tickets; they stay reachable here, folded away from the daily view.
+    if (track?.state === "archived") {
+      return <details key={id} className="ticket-group ticket-group--area ticket-group--archived" open={searching ? true : undefined}>
+        <summary className="ticket-group__header">
+          <h2>{label}<span className="group-count">{group.length}</span><span className="hz-chip">Archivado</span></h2>
+          {plans?.restore && <button type="button" className="track-plan__edit button button--quiet" onClick={() => plans.restore!(track)}>Restaurar</button>}
+        </summary>
+        <TicketRows rows={group} context={context} grouping="area" label={label} searching={searching} />
+      </details>;
+    }
     return <section key={id} className="ticket-group ticket-group--area" aria-label={label}>
       <div className="ticket-group__header">
         <h2>{label}<span className="group-count">{group.length}</span></h2>

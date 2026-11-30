@@ -23,6 +23,8 @@ El [OpenAPI 3.1](api/openapi.json) se genera desde los catorce contratos compart
 | DELETE /api/v1/horizon/{id} | Quitar un documento con sesión web. |
 | GET /api/v1/areas | Tracks: áreas configuradas con prioridad, fecha límite y versión. |
 | PATCH /api/v1/areas/{areaId} | Cambiar prioridad y/o fecha límite con `expectedVersion` e `idempotencyKey`. |
+| POST /api/v1/areas/{areaId}/archive y /restore | Archivar o restaurar un track con sesión web. |
+| DELETE /api/v1/areas/{areaId} | Eliminar un track con sesión web, moviendo sus tickets a `moveTo`. |
 
 ## Respuestas adecuadas por defecto
 
@@ -86,6 +88,19 @@ Un track es un área de la configuración con un plan: prioridad 1 (alta), 2 (me
 ```
 
 El recibo devuelve `areaId`, la nueva versión y los campos cambiados. Una versión desactualizada devuelve `VERSION_CONFLICT`. Un área que no está en la configuración devuelve `UNKNOWN_AREA`. Una fecha inexistente, como `2026-02-30`, devuelve `INVALID_INPUT`. Enviar los mismos valores devuelve `EMPTY_UPDATE`. Personas y agentes pueden editar el plan, y cada cambio queda auditado.
+
+### Archivar y eliminar tracks
+
+Cada track tiene un `state`: `active` o `archived`. Los eliminados no aparecen en la lista. Las dos acciones exigen una sesión web, como el borrado de tickets, y se envían con `expectedVersion` e `idempotencyKey`. El track predeterminado no se puede archivar ni eliminar (`DEFAULT_AREA`).
+
+- **Archivar** (`POST /api/v1/areas/{areaId}/archive`): el track sale del resumen, de sus totales y del texto para Telegram, y aparece en `archived` de `GET /api/v1/summary`. Sus tickets no se mueven y se pueden seguir editando. Crear un ticket nuevo en él, o moverlo ahí, devuelve `AREA_ARCHIVED`. `POST …/restore` lo devuelve a `active`.
+- **Eliminar** (`DELETE /api/v1/areas/{areaId}` con `moveTo`): sirve para tracks creados por error. En la misma transacción, todas sus tareas y su feedback pasan a `moveTo`, que debe ser otro track activo; cada ticket registra el cambio de área en su actividad. Después el track deja de existir para la API (`UNKNOWN_AREA`). Ejemplo con datos ficticios:
+
+```json
+{"expectedVersion":2,"idempotencyKey":"eliminar-web-001","moveTo":"general"}
+```
+
+El área sigue en la configuración de la instalación; para retirarla también de ahí, edita la configuración después.
 
 ## Resumen del proyecto
 

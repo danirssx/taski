@@ -40,8 +40,8 @@ const priority = { enum: [1, 2, 3] };
 const targetDate = { type: ["string", "null"], pattern: "^\\d{4}-\\d{2}-\\d{2}$" };
 const planVersion = { type: "integer", minimum: 0 };
 const count = { type: "integer", minimum: 0 };
-const track = object({ id: string, label: string, priority, targetDate, version: planVersion, updatedBy: nullableString, updatedAt: nullableString },
-  ["id", "label", "priority", "targetDate", "version", "updatedBy", "updatedAt"]);
+const track = object({ id: string, label: string, state: { enum: ["active", "archived"] }, priority, targetDate, version: planVersion, updatedBy: nullableString, updatedAt: nullableString },
+  ["id", "label", "state", "priority", "targetDate", "version", "updatedBy", "updatedAt"]);
 
 const horizonStatus = { enum: ["idea", "exploring", "planned", "archived"] };
 
@@ -81,7 +81,7 @@ export const definitions = [
   { name: "get_summary", description: "Project recap in one call: per track (tasks only) progress, health late|risk|ok|none, days left and next step; totals, open feedback, tasks closed in 7 days. format=text returns only progress-bar text for chat.",
     inputSchema: object({ format: { const: "text" } }),
     outputSchema: object({ today: string, timezone: string, text: string, totals: looseObject, feedbackOpen: count,
-      closedLast7Days: looseObject, tracks: array(looseObject) }, ["today"]) },
+      closedLast7Days: looseObject, tracks: array(looseObject), archived: array(looseObject) }, ["today"]) },
   { name: "list_horizon", description: "List Horizonte docs (future plans, ideas) with excerpt and task counts.",
     inputSchema: object({ status: horizonStatus, areaId: string }), outputSchema: object({ items: array(looseObject) }, ["items"]) },
   { name: "get_horizon", description: "Read a Horizonte doc as markdown (default) or blocks.",
@@ -107,3 +107,15 @@ export const deleteHorizonDefinition = {
   inputSchema: object({ expectedVersion: integer, idempotencyKey: mutation.idempotencyKey, id: string }, ["id", "expectedVersion", "idempotencyKey"]),
   outputSchema: object({ id: string, version: integer, changed: array(string) }, ["id", "version", "changed"]),
 };
+
+const trackChange = (name: string, description: string, extra: Record<string, unknown> = {}, required: string[] = []) => ({
+  name, description,
+  inputSchema: object({ expectedVersion: planVersion, idempotencyKey: mutation.idempotencyKey, ...extra }, ["expectedVersion", "idempotencyKey", ...required]),
+  outputSchema: object({ areaId: string, version: integer, changed: array(string) }, ["areaId", "version", "changed"]),
+});
+/** Web-session actions on tracks (HTTP only, like delete_ticket). */
+export const trackStateDefinitions = [
+  trackChange("archive_area", "Archive a track: hidden from the summary and selectors, its tickets stay in it. Not for the default track."),
+  trackChange("restore_area", "Restore an archived track."),
+  trackChange("delete_area", "Delete a track created by mistake. Every active ticket moves to moveTo (another active track) in the same transaction.", { moveTo: string }, ["moveTo"]),
+];

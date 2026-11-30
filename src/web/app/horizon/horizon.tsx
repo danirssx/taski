@@ -241,7 +241,8 @@ export function HorizonDocPage({ client, id, project, onBack, onSaved, onDeleted
       <label htmlFor={`${fieldId}-area`}>Track</label>
       <select id={`${fieldId}-area`} value={draft.areaId ?? ""} onChange={(event) => doc.edit({ areaId: event.target.value || null })}>
         <option value="">Sin track</option>
-        {(project?.areas ?? []).map((area) => <option key={area.id} value={area.id}>{area.label}</option>)}
+        {(project?.areas ?? []).filter((area) => !(area as { archived?: boolean }).archived || area.id === draft.areaId)
+          .map((area) => <option key={area.id} value={area.id}>{area.label}</option>)}
       </select>
       <span className="hz-doc__meta">Creado por {name(meta.createdBy)} · editado por {name(meta.updatedBy)} {relative(meta.updatedAt)}</span>
     </div>

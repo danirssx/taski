@@ -41,8 +41,18 @@ export class TicketService {
   readonly repository: TicketRepository;
   readonly context: ProjectContext;
   readonly runtime: Runtime;
-  constructor(repository: TicketRepository, context: ProjectContext, runtime: Runtime) {
-    this.repository = repository; this.context = context; this.runtime = runtime;
+  /** Track states (archived/deleted) when the installation tracks them; absent in plain ticket tests. */
+  readonly trackStates: (() => Promise<ReadonlyMap<string, string>>) | undefined;
+  constructor(repository: TicketRepository, context: ProjectContext, runtime: Runtime, trackStates?: () => Promise<ReadonlyMap<string, string>>) {
+    this.repository = repository; this.context = context; this.runtime = runtime; this.trackStates = trackStates;
+  }
+
+  /** New work never goes to an archived or deleted track; tickets already there keep their area. */
+  private async activeArea(areaId: string | undefined): Promise<void> {
+    if (areaId === undefined || !this.trackStates) return;
+    const state = (await this.trackStates()).get(areaId);
+    if (state === "deleted") throw new TaskiError("UNKNOWN_AREA");
+    if (state === "archived") throw new TaskiError("AREA_ARCHIVED", "This track is archived; restore it or choose another track");
   }
 
   private actor(actor: Actor): Actor {
@@ -144,6 +154,7 @@ export class TicketService {
       title: changes.title, description: "", status: "todo", assigneeId: null, areaId: this.context.defaultAreaId,
       type: "task", highlighted: false, prUrl: null, ...changes, version: 1, createdBy: request.actor.memberId, createdAt: at, updatedAt: at };
     this.completion(ticket.status, request.actor);
+    await this.activeArea(changes.areaId);
     const delta = Object.fromEntries(editable.map((key) => [key, { before: null, after: ticket[key] }]));
     return this.repository.commit({ ...request, create: true, operation: "create_ticket", ticket,
       expectedVersion: null, changes: delta, comment: null, at });
@@ -174,6 +185,7 @@ export class TicketService {
       text(changes.description, "description", 100000, true);
     }
     if (changes.status !== undefined) this.completion(changes.status, request.actor, before.key);
+    if (changes.areaId !== before.areaId) await this.activeArea(changes.areaId);
     const delta: Record<string, unknown> = {};
     for (const key of editable) if (key in changes && before[key] !== changes[key]) delta[key] = { before: before[key], after: changes[key] };
     if (patch && "description" in delta) delta.description = { patch };

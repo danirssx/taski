@@ -78,7 +78,7 @@ Los esquemas de entrada/salida se publican en `tools/list`, desde el [contrato c
 | `add_comment` | `key`, versión, clave y `body`; recibo con `commentId`. |
 | `list_activity` | Cursor, límite y `ticketKey` opcional; cambios concretos, `nextCursor` y `hasMore`. |
 | `link_pull_request` | `key`, versión, clave y `url`; referencia manual auditada. Para retirar o combinar con estado usa `update_ticket` con `changes.prUrl`. Ver [regla compartida](api.md#referencia-manual-a-un-pr). |
-| `list_areas` | Sin argumentos. Tracks (áreas configuradas) con prioridad 1–3, `targetDate` y versión. Un track sin plan devuelve prioridad 2, sin fecha y versión 0. |
+| `list_areas` | Sin argumentos. Tracks (áreas configuradas) con `state` (`active` o `archived`), prioridad 1–3, `targetDate` y versión. Un track sin plan devuelve prioridad 2, sin fecha y versión 0. |
 | `get_summary` | `format` opcional. Recap por track con progreso, estado, días restantes y siguiente paso; totales, feedback abierto y tareas cerradas en siete días. `format: "text"` devuelve solo el texto con barras. Ver [resumen en la API](api.md#resumen-del-proyecto). |
 | `list_horizon` | `status` y `areaId` opcionales. Documentos de [Horizonte](horizonte.md) con extracto, número de bloques y tareas hechas. |
 | `get_horizon` | `id`; devuelve el documento en Markdown, o en bloques con `format: "blocks"`. |
@@ -125,7 +125,7 @@ Sin argumentos imprime una medición nueva. `--write` actualiza el [informe vers
 
 | Artefacto medido | Tokens proxy | Bytes UTF-8 | Presupuesto proxy |
 | --- | --- | --- | --- |
-| `tools/list` completo + instrucciones | 4396 | 17527 | 4500 |
+| `tools/list` completo + instrucciones | 4423 | 17628 | 4500 |
 | Resultado de listar 20 resúmenes | 808 | 2616 | 1600 |
 | Recibo de crear/asignar | 63 | 200 | 200 |
 

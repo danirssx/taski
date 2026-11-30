@@ -1,5 +1,5 @@
 import { TaskiError } from "../../domain/ticket.ts";
-import type { AreaPlan, AreaReceipt, Priority } from "../../domain/area.ts";
+import type { AreaPlan, AreaReceipt, Priority, TrackState } from "../../domain/area.ts";
 import type { AreaMutation, AreaPlanRepository } from "../../application/areas.ts";
 import { auditActor } from "./d1-tickets.ts";
 
@@ -10,8 +10,8 @@ export class D1AreaPlanRepository implements AreaPlanRepository {
   constructor(db: D1Database) { this.db = db; }
 
   async plans(): Promise<AreaPlan[]> {
-    const { results } = await this.db.prepare("SELECT area_id,priority,target_date,version,updated_by,updated_at FROM area_plans ORDER BY area_id").all<Row>();
-    return results.map((row) => ({ areaId: row.area_id as string, priority: row.priority as Priority,
+    const { results } = await this.db.prepare("SELECT area_id,state,priority,target_date,version,updated_by,updated_at FROM area_plans ORDER BY area_id").all<Row>();
+    return results.map((row) => ({ areaId: row.area_id as string, state: row.state as TrackState, priority: row.priority as Priority,
       targetDate: row.target_date as string | null, version: row.version as number,
       updatedBy: row.updated_by as string, updatedAt: row.updated_at as string }));
   }
@@ -33,10 +33,19 @@ export class D1AreaPlanRepository implements AreaPlanRepository {
         .bind(...scope, m.fingerprint, m.at),
       // Version 1 inserts; a concurrent first write fails on the primary key. Later versions are checked by the update trigger.
       m.expectedVersion === 0
-        ? this.db.prepare("INSERT INTO area_plans(area_id,priority,target_date,version,updated_by,updated_at) VALUES(?,?,?,?,?,?)")
-          .bind(p.areaId, p.priority, p.targetDate, p.version, p.updatedBy, p.updatedAt)
-        : this.db.prepare("UPDATE area_plans SET priority=?,target_date=?,version=?,updated_by=?,updated_at=? WHERE area_id=?")
-          .bind(p.priority, p.targetDate, p.version, p.updatedBy, p.updatedAt, p.areaId),
+        ? this.db.prepare("INSERT INTO area_plans(area_id,state,priority,target_date,version,updated_by,updated_at) VALUES(?,?,?,?,?,?,?)")
+          .bind(p.areaId, p.state, p.priority, p.targetDate, p.version, p.updatedBy, p.updatedAt)
+        : this.db.prepare("UPDATE area_plans SET state=?,priority=?,target_date=?,version=?,updated_by=?,updated_at=? WHERE area_id=?")
+          .bind(p.state, p.priority, p.targetDate, p.version, p.updatedBy, p.updatedAt, p.areaId),
+      // Deleting a track: one audited event per ticket, then every active task and feedback moves.
+      // Removed tickets are immutable (update guard) and stay with the deleted track, invisible like it.
+      ...(m.moveTo ? [
+        this.db.prepare(`INSERT INTO activity(ticket_id,ticket_version,actor,changes,created_at)
+          SELECT id, version + 1, ?, json_object('areaId', json_object('before', area_id, 'after', ?)), ? FROM tickets WHERE area_id=? AND deleted_at IS NULL`)
+          .bind(auditActor(m.actor), m.moveTo, m.at, p.areaId),
+        this.db.prepare("UPDATE tickets SET area_id=?, version=version+1, updated_at=? WHERE area_id=? AND deleted_at IS NULL")
+          .bind(m.moveTo, m.at, p.areaId),
+      ] : []),
       this.db.prepare("INSERT INTO area_activity(area_id,area_version,actor,changes,created_at) VALUES(?,?,?,?,?)")
         .bind(p.areaId, p.version, auditActor(m.actor), JSON.stringify(m.changes), m.at),
       this.db.prepare(`UPDATE mutation_receipts SET receipt=(SELECT json_object('areaId',area_id,'version',version,'changed',json(?)) FROM area_plans WHERE area_id=? AND version=?)

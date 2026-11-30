@@ -1,9 +1,9 @@
 import { readFile, writeFile } from "node:fs/promises";
-import { definitions, deleteHorizonDefinition, deleteTicketDefinition } from "../src/adapters/api/contract.ts";
+import { definitions, deleteHorizonDefinition, deleteTicketDefinition, trackStateDefinitions } from "../src/adapters/api/contract.ts";
 import { attachmentContentTypes, maxAttachmentBytes, maxTicketAttachments } from "../src/contracts/attachments.ts";
 
 const components = {};
-const httpDefinitions = [...definitions, deleteTicketDefinition, deleteHorizonDefinition];
+const httpDefinitions = [...definitions, deleteTicketDefinition, deleteHorizonDefinition, ...trackStateDefinitions];
 for (const definition of httpDefinitions) {
   components[`${definition.name}Input`] = definition.inputSchema;
   components[`${definition.name}Output`] = definition.outputSchema;
@@ -17,6 +17,8 @@ const routes = [
   ["get", "/api/v1/activity", "list_activity"], ["put", "/api/v1/tickets/{key}/pull-request", "link_pull_request"],
   ["get", "/api/v1/horizon", "list_horizon"], ["get", "/api/v1/horizon/{id}", "get_horizon"],
   ["post", "/api/v1/horizon", "save_horizon"], ["patch", "/api/v1/horizon/{id}", "save_horizon"], ["delete", "/api/v1/horizon/{id}", "delete_horizon"],
+  ["post", "/api/v1/areas/{areaId}/archive", "archive_area"], ["post", "/api/v1/areas/{areaId}/restore", "restore_area"],
+  ["delete", "/api/v1/areas/{areaId}", "delete_area"],
   ["get", "/api/v1/summary", "get_summary"], ["get", "/api/v1/areas", "list_areas"], ["patch", "/api/v1/areas/{areaId}", "update_area"],
 ];
 for (const [method, path, name] of routes) {
@@ -24,7 +26,7 @@ for (const [method, path, name] of routes) {
   const input = structuredClone(definition.inputSchema);
   const parameters = [];
   for (const [, param] of path.matchAll(/\{(\w+)\}/g)) {
-    parameters.push({ name: param, in: "path", required: true, schema: input.properties[param] });
+    parameters.push({ name: param, in: "path", required: true, schema: input.properties[param] ?? { type: "string", minLength: 1 } });
     delete input.properties[param];
     input.required = input.required.filter((key) => key !== param);
   }
@@ -40,7 +42,7 @@ for (const [method, path, name] of routes) {
     }, default: { description: "Typed error; inspect error.code. 401/403 access, 409 conflict, 429 rate limit, 503 configuration, 500 unconfirmed internal failure.",
       content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } } } } };
   if (method !== "get") entry.requestBody = { required: true, content: { "application/json": { schema: input } } };
-  if (name === "delete_ticket" || name === "delete_horizon") entry.security = [{ TeamCookie: [] }];
+  if (["delete_ticket", "delete_horizon", "archive_area", "restore_area", "delete_area"].includes(name)) entry.security = [{ TeamCookie: [] }];
   paths[path] ??= {}; paths[path][method] = entry;
 }
 components.Error = { type: "object", required: ["error"], properties: { error: { type: "object", required: ["code", "message"], properties: { code: { type: "string" }, message: { type: "string" } } } } };

@@ -24,15 +24,15 @@
       "utf8Bytes": 325
     },
     "full_read": {
-      "tokensProxy": 354,
+      "tokensProxy": 349,
       "utf8Bytes": 1047
     },
     "work_read": {
-      "tokensProxy": 297,
+      "tokensProxy": 293,
       "utf8Bytes": 954
     },
     "ordinary_update_receipt": {
-      "tokensProxy": 74,
+      "tokensProxy": 73,
       "utf8Bytes": 193
     },
     "pr_state_receipt": {
@@ -44,15 +44,15 @@
       "utf8Bytes": 198
     },
     "activity_pages": {
-      "tokensProxy": 527,
+      "tokensProxy": 526,
       "utf8Bytes": 1491
     },
     "recovery_full_read": {
-      "tokensProxy": 484,
+      "tokensProxy": 486,
       "utf8Bytes": 1275
     },
     "older_comments": {
-      "tokensProxy": 264,
+      "tokensProxy": 260,
       "utf8Bytes": 852
     },
     "long_create_input": {
@@ -72,7 +72,7 @@
       "utf8Bytes": 472
     },
     "long_full_read": {
-      "tokensProxy": 10167,
+      "tokensProxy": 10165,
       "utf8Bytes": 46474
     }
   },

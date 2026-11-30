@@ -12,8 +12,8 @@
   "fixtures": "20 create-and-assign calls; fixed epoch in isolated D1 only; no production data",
   "measured": {
     "catalog_with_instructions": {
-      "tokensProxy": 4396,
-      "utf8Bytes": 17527
+      "tokensProxy": 4423,
+      "utf8Bytes": 17628
     },
     "list_20": {
       "tokensProxy": 808,
@@ -63,16 +63,16 @@
       "utf8Bytes": 913
     },
     "list_areas": {
-      "tokensProxy": 253,
-      "utf8Bytes": 973
+      "tokensProxy": 265,
+      "utf8Bytes": 1020
     },
     "update_area": {
       "tokensProxy": 263,
       "utf8Bytes": 998
     },
     "get_summary": {
-      "tokensProxy": 210,
-      "utf8Bytes": 850
+      "tokensProxy": 225,
+      "utf8Bytes": 904
     },
     "list_horizon": {
       "tokensProxy": 131,

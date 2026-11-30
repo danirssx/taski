@@ -51,8 +51,9 @@ export interface ProjectResult {
 
 export type Priority = 1 | 2 | 3;
 /** A configured area with its plan. Unplanned tracks report priority 2, no date and version 0. */
+export type TrackState = "active" | "archived";
 export interface Track {
-  id: string; label: string; priority: Priority; targetDate: string | null; version: number;
+  id: string; label: string; state: TrackState; priority: Priority; targetDate: string | null; version: number;
   updatedBy: string | null; updatedAt: string | null;
 }
 export interface TrackList { items: Track[] }
@@ -72,6 +73,8 @@ export interface ProjectSummary {
   feedbackOpen: number;
   closedLast7Days: { count: number; items: { key: string; title: string; areaId: string; closedAt: string }[] };
   tracks: TrackSummary[];
+  /** Archived tracks with their progress; not counted in totals. */
+  archived: TrackSummary[];
 }
 export interface ProjectSummaryText { today: string; text: string }
 

@@ -14,8 +14,8 @@ test("tracks list configured areas in order with default plans", async () => {
   assert.equal((await server.fetch("/api/v1/areas")).status, 401);
   const { items } = await (await send("areas")).json();
   assert.deepEqual(items, [
-    { id: "general", label: "General", priority: 2, targetDate: null, version: 0, updatedBy: null, updatedAt: null },
-    { id: "web", label: "Web", priority: 2, targetDate: null, version: 0, updatedBy: null, updatedAt: null },
+    { id: "general", label: "General", state: "active", priority: 2, targetDate: null, version: 0, updatedBy: null, updatedAt: null },
+    { id: "web", label: "Web", state: "active", priority: 2, targetDate: null, version: 0, updatedBy: null, updatedAt: null },
   ]);
 });
 
@@ -62,7 +62,7 @@ test("invalid input, unknown areas and empty changes are explicit", async () => 
   }
   const extra = await send("areas/web", "PATCH", { expectedVersion: 2, idempotencyKey: "extra", label: "Nueva" });
   assert.equal((await extra.json()).error.code, "INVALID_INPUT");
-  assert.equal((await send("areas/web", "DELETE")).status, 405);
+  assert.equal((await send("areas/web", "PUT")).status, 405);
 });
 
 test("concurrent first plans for one track confirm a single version", async () => {
@@ -85,4 +85,72 @@ test("a web session updates a track as a person", async () => {
   const row = await db.prepare("SELECT actor FROM area_activity WHERE area_id='general' ORDER BY seq DESC LIMIT 1").first();
   const actor = JSON.parse(row.actor);
   assert.equal(actor.memberId, "taylor"); assert.equal(actor.kind, "person"); assert.equal(actor.channel, "web");
+});
+
+test("a person archives and restores a track; its tickets stay and new work cannot be assigned to it", async () => {
+  const login = await server.fetch("/api/v1/session", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code, memberId: "sam" }) });
+  const person = { cookie: login.headers.get("set-cookie").split(";")[0], "content-type": "application/json" };
+  const ticket = await (await send("tickets", "POST", { title: "En web archivado", areaId: "web", idempotencyKey: "archived-ticket" })).json();
+  const web = () => send("areas").then((r) => r.json()).then((body) => body.items.find((item) => item.id === "web"));
+  const before = await web();
+  assert.equal(before.state, "active");
+
+  // Agents cannot archive; the default track cannot be archived.
+  assert.equal((await send("areas/web/archive", "POST", { expectedVersion: before.version, idempotencyKey: "agent-archive" })).status, 403);
+  const general = await send("areas/general/archive", "POST", { expectedVersion: 1, idempotencyKey: "archive-default" }, person);
+  assert.equal(general.status, 400); assert.equal((await general.json()).error.code, "DEFAULT_AREA");
+
+  const archive = { expectedVersion: before.version, idempotencyKey: "archive-web" };
+  const archived = await send("areas/web/archive", "POST", archive, person);
+  assert.equal(archived.status, 200);
+  const receipt = await archived.json();
+  assert.deepEqual(await (await send("areas/web/archive", "POST", archive, person)).json(), receipt);
+  assert.equal((await web()).state, "archived");
+  assert.equal((await (await send(`tickets/${ticket.key}`)).json()).ticket.areaId, "web");
+
+  const summary = await (await send("summary")).json();
+  assert(!summary.tracks.some((track) => track.id === "web"));
+  assert.deepEqual(summary.archived.map((track) => track.id), ["web"]);
+  const blocked = await send("tickets", "POST", { title: "Nuevo en archivado", areaId: "web", idempotencyKey: "into-archived" });
+  assert.equal(blocked.status, 400); assert.equal((await blocked.json()).error.code, "AREA_ARCHIVED");
+  const moved = await send(`tickets/${ticket.key}`, "PATCH", { expectedVersion: 1, idempotencyKey: "same-area-edit", changes: { title: "Sigue en web" } });
+  assert.equal(moved.status, 200, "editing a ticket that already lives in an archived track still works");
+  assert.equal((await send("areas/web/archive", "POST", { expectedVersion: receipt.version, idempotencyKey: "archive-again" }, person)).status, 400);
+
+  const restored = await send("areas/web/restore", "POST", { expectedVersion: receipt.version, idempotencyKey: "restore-web" }, person);
+  assert.equal(restored.status, 200);
+  assert.equal((await web()).state, "active");
+  assert((await (await send("summary")).json()).tracks.some((track) => track.id === "web"));
+  const { results } = await db.prepare("SELECT changes FROM area_activity WHERE area_id='web' ORDER BY seq DESC LIMIT 2").all();
+  assert.deepEqual(results.map((row) => JSON.parse(row.changes).state), [{ before: "archived", after: "active" }, { before: "active", after: "archived" }]);
+});
+
+test("deleting a track moves every ticket to another track with audit, and the track disappears", async () => {
+  const login = await server.fetch("/api/v1/session", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code, memberId: "sam" }) });
+  const person = { cookie: login.headers.get("set-cookie").split(";")[0], "content-type": "application/json" };
+  const keys = [];
+  for (const [title, type] of [["Mover tarea", "task"], ["Mover feedback", "feedback"]]) {
+    keys.push((await (await send("tickets", "POST", { title, type, areaId: "web", idempotencyKey: `move-${title}` })).json()).key);
+  }
+  const web = (await (await send("areas")).json()).items.find((item) => item.id === "web");
+  const missing = await send("areas/web", "DELETE", { expectedVersion: web.version, idempotencyKey: "delete-no-target" }, person);
+  assert.equal(missing.status, 400);
+  const self = await send("areas/web", "DELETE", { expectedVersion: web.version, idempotencyKey: "delete-self", moveTo: "web" }, person);
+  assert.equal((await self.json()).error.code, "UNKNOWN_AREA");
+  assert.equal((await send("areas/web", "DELETE", { expectedVersion: web.version, idempotencyKey: "delete-agent", moveTo: "general" })).status, 403);
+
+  const deleted = await send("areas/web", "DELETE", { expectedVersion: web.version, idempotencyKey: "delete-web", moveTo: "general" }, person);
+  assert.equal(deleted.status, 200, JSON.stringify(await deleted.clone().json()));
+  for (const key of keys) {
+    const { ticket } = await (await send(`tickets/${key}`)).json();
+    assert.equal(ticket.areaId, "general");
+    const { items } = await (await send(`activity?ticketKey=${key}`)).json();
+    assert.deepEqual(items.at(-1).changes, { areaId: { before: "web", after: "general" } });
+    assert.equal(items.at(-1).actor.memberId, "sam");
+  }
+  assert(!(await (await send("areas")).json()).items.some((item) => item.id === "web"));
+  assert(!(await (await send("summary")).json()).tracks.some((track) => track.id === "web"));
+  const reuse = await send("tickets", "POST", { title: "A un track eliminado", areaId: "web", idempotencyKey: "into-deleted" });
+  assert.equal((await reuse.json()).error.code, "UNKNOWN_AREA");
+  assert.equal((await send("areas/web/restore", "POST", { expectedVersion: web.version + 1, idempotencyKey: "restore-deleted" }, person)).status, 400);
 });
