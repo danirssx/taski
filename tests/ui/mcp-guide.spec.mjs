@@ -39,6 +39,15 @@ test("the header opens an accessible MCP guide with copyable installation-specif
       Authorization: "Bearer ${TASKI_CODE}", "X-Taski-Member": "alex", "X-Taski-Client": "claude-code",
     },
   });
+  await guide.getByRole("button", { name: "Gemini CLI", exact: true }).click();
+  await expect(guide.getByText(".gemini/settings.json", { exact: true })).toBeVisible();
+  expect(JSON.parse(await configuration.textContent()).mcpServers.taski).toEqual({
+    httpUrl: "http://127.0.0.1:8787/mcp", headers: {
+      Authorization: "Bearer ${TASKI_CODE}", "X-Taski-Member": "alex", "X-Taski-Client": "gemini",
+    },
+  });
+  await guide.getByRole("button", { name: "Copiar configuración" }).click();
+  expect(await page.evaluate(() => window.copiedMcpConfiguration)).toBe(await configuration.textContent());
   await expect(guide.getByText("get_project", { exact: true })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("mcp-guide-mobile.png") });
   await page.keyboard.press("Escape");

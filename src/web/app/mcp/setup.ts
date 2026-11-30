@@ -1,4 +1,4 @@
-export type McpClient = "codex" | "claude";
+export type McpClient = "codex" | "claude" | "gemini";
 
 export function mcpEndpoint(baseUrl: string): string {
   return baseUrl.replace(/\/+$/, "") + "/mcp";
@@ -14,9 +14,12 @@ export function mcpConfiguration(client: McpClient, endpoint: string, memberId: 
     ].join("\n");
   }
 
-  return JSON.stringify({ mcpServers: { taski: { type: "http", url: endpoint, headers: {
+  const headers = {
     Authorization: 'Bearer ${TASKI_CODE}',
     "X-Taski-Member": memberId,
-    "X-Taski-Client": "claude-code",
-  } } } }, null, 2);
+    "X-Taski-Client": client === "gemini" ? "gemini" : "claude-code",
+  };
+  return JSON.stringify({ mcpServers: { taski: client === "gemini"
+    ? { httpUrl: endpoint, headers }
+    : { type: "http", url: endpoint, headers } } }, null, 2);
 }
