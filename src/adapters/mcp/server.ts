@@ -36,7 +36,7 @@ export async function mcp(request: Request, env: AccessEnvironment, config: Inst
     }
     const actor = await new TeamAccess(env, config).authenticate(request, "mcp");
     const areas = new AreaPlanService(new D1AreaPlanRepository(env.DB), config, runtime);
-    const operations = new Operations(new TicketService(new D1TicketRepository(env.DB), config, runtime), config,
+    const operations = new Operations(new TicketService(new D1TicketRepository(env.DB), config, runtime, () => areas.states()), config,
       areas, new SummaryService(new D1SummaryRepository(env.DB), areas, config, runtime),
       new HorizonService(new D1HorizonRepository(env.DB), config, runtime));
     const handler = createMcpHandler(() => {

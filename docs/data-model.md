@@ -8,6 +8,8 @@ La migración `0008_ticket_deletion.sql` añade `tickets.deleted_at`. La operaci
 
 La migración `0009_area_plans.sql` crea `area_plans` y `area_activity`. `area_plans` guarda por área configurada la prioridad (1–3), la fecha límite opcional, la versión y la última persona o agente que la cambió. No guarda rótulos: siguen en la configuración. Un área sin fila equivale a prioridad 2, sin fecha y versión 0. Los triggers exigen versión 1 al insertar y versión+1 al actualizar, e impiden borrar planes.
 
+La migración `0011_track_states.sql` añade `area_plans.state` (`active`, `archived` o `deleted`). Archivar o eliminar avanza la versión del plan y queda en `area_activity`. Al eliminar, el mismo batch inserta un evento por ticket y mueve los tickets activos al track elegido; los tickets ya eliminados no se modifican.
+
 La migración `0010_horizon.sql` crea `horizon_docs` y `horizon_activity` para [Horizonte](horizonte.md). Cada documento guarda su título, estado, track opcional y bloques en un array JSON, con versión y borrado lógico. Los triggers exigen versión 1 al crear y versión+1 al editar, impiden borrar filas y hacen la actividad solo de alta.
 
 La instalación vincula project.id/prefix al primer uso. Reutilizar la base con otro ID/prefijo produce conflicto, sin reescribir tickets. Un proyecto distinto usa otra base. Los rótulos y nombres siguen en configuración; los registros guardan IDs de referencia y snapshots de actor para mantener la atribución histórica.

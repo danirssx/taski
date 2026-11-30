@@ -54,6 +54,10 @@ export function TrackOverview({ track, plans }: { track: TrackSummary; plans: Tr
   const plan = plans.tracks.get(track.id);
   const share = (value: number) => `${track.total ? value / track.total * 100 : 0}%`;
   return <section className="track-overview" aria-label={`Progreso de ${track.label}`}>
+    {plan?.state === "archived" && <div className="track-archived" role="status">
+      <span><strong>Track archivado.</strong> No aparece en el Resumen ni en los selectores; sus tickets siguen aquí.</span>
+      {plans.restore && <Button variant="secondary" onClick={() => plans.restore!(plan)}>Restaurar</Button>}
+    </div>}
     <div className="track-overview__status">
       <span className="summary-health" data-health={track.health}><span aria-hidden="true" />{healthLabels[track.health]}</span>
       <span>{healthSentence(track)}</span>

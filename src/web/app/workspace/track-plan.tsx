@@ -70,6 +70,7 @@ export function TrackPlanControl({ track, plans }: { track: Track; plans: TrackP
       <span className="track-plan__date">{track.targetDate
         ? <>Listo antes del <time dateTime={track.targetDate}>{formatTargetDate(track.targetDate)}</time></> : "Sin fecha"}</span>
       <Button className="track-plan__edit" aria-label={`Editar prioridad y fecha de ${label}`} onClick={open}>Editar</Button>
+      {plans.renderActions?.(track)}
     </div>;
   }
   const locked = busy || !!attempt.current;

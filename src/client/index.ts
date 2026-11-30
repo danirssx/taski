@@ -79,6 +79,10 @@ export class TaskiClient {
   getSummaryText(): Promise<ProjectSummaryText> { return this.request(`summary${this.query({ format: "text" })}`); }
   listAreas(): Promise<TrackList> { return this.request("areas"); }
   updateArea(areaId: string, input: UpdateTrack): Promise<TrackReceipt> { return this.request(`areas/${encodeURIComponent(areaId)}`, "PATCH", input); }
+  /** Web session only: archive keeps the tickets in the track; delete moves them to `moveTo`. */
+  archiveArea(areaId: string, input: Mutation): Promise<TrackReceipt> { return this.request(`areas/${encodeURIComponent(areaId)}/archive`, "POST", input); }
+  restoreArea(areaId: string, input: Mutation): Promise<TrackReceipt> { return this.request(`areas/${encodeURIComponent(areaId)}/restore`, "POST", input); }
+  deleteArea(areaId: string, input: Mutation & { moveTo: string }): Promise<TrackReceipt> { return this.request(`areas/${encodeURIComponent(areaId)}`, "DELETE", input); }
   addComment(key: string, input: Mutation & { body: string }): Promise<Receipt> { return this.request(`tickets/${encodeURIComponent(key)}/comments`, "POST", input); }
   listAttachments(key: string): Promise<AttachmentList> { return this.request(`tickets/${encodeURIComponent(key)}/attachments`); }
   attachmentUrl(key: string, id: string): string { return this.apiUrl(`tickets/${encodeURIComponent(key)}/attachments/${encodeURIComponent(id)}`); }

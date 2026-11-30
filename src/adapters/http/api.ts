@@ -22,12 +22,12 @@ export async function api(request: Request, env: AccessEnvironment & { ATTACHMEN
     const actor = await new TeamAccess(env, config).authenticate(request, "http");
     const url = new URL(request.url);
     const parts = url.pathname.split("/").filter(Boolean).map(decodeURIComponent);
-    const tickets = new TicketService(new D1TicketRepository(env.DB), config, runtime);
+    const areas = new AreaPlanService(new D1AreaPlanRepository(env.DB), config, runtime);
+    const tickets = new TicketService(new D1TicketRepository(env.DB), config, runtime, () => areas.states());
     if (parts[2] === "tickets" && parts[4] === "attachments" && (parts.length === 5 || parts.length === 6)) {
       const ticket = await tickets.get(parts[3]!);
       return await attachments(request, new D1Attachments(env.DB), env.ATTACHMENTS, ticket, parts[5], actor);
     }
-    const areas = new AreaPlanService(new D1AreaPlanRepository(env.DB), config, runtime);
     const horizon = new HorizonService(new D1HorizonRepository(env.DB), config, runtime);
     const operations = new Operations(tickets, config, areas, new SummaryService(new D1SummaryRepository(env.DB), areas, config, runtime), horizon);
     const query: Record<string, unknown> = {};
@@ -57,11 +57,19 @@ export async function api(request: Request, env: AccessEnvironment & { ATTACHMEN
     }
     else if (parts.length === 3 && parts[2] === "areas") operation = request.method === "GET" ? "list_areas" : undefined;
     else if (parts.length === 4 && parts[2] === "areas") {
-      allow = "PATCH";
+      allow = "PATCH, DELETE";
       if (request.method === "PATCH") {
         operation = "update_area";
         input = { ...record(await jsonBody(request), ["expectedVersion", "idempotencyKey", "priority", "targetDate"]), areaId: parts[3] };
+      } else if (request.method === "DELETE") {
+        const body = record(await jsonBody(request), ["expectedVersion", "idempotencyKey", "moveTo"]);
+        return Response.json(await areas.changeState("delete", { ...body, areaId: parts[3] }, actor), { headers: { "cache-control": "no-store" } });
       }
+    } else if (parts.length === 5 && parts[2] === "areas" && (parts[4] === "archive" || parts[4] === "restore")) {
+      // Archiving and restoring are web actions of a person, like deleting; they are not MCP tools.
+      if (request.method !== "POST") return new Response(null, { status: 405, headers: { allow: "POST" } });
+      const body = record(await jsonBody(request), ["expectedVersion", "idempotencyKey"]);
+      return Response.json(await areas.changeState(parts[4], { ...body, areaId: parts[3] }, actor), { headers: { "cache-control": "no-store" } });
     }
     else if (parts[2] === "tickets" && parts.length === 3) {
       allow = "GET, POST";

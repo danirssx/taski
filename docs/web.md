@@ -30,6 +30,15 @@ La vista de un track tiene su propia dirección, por ejemplo `/track/web`, que s
 - la captura en una línea: la tarea se crea en ese track;
 - las tareas del track por estado, con Terminado plegado.
 
+### Archivar o eliminar un track
+
+El menú **⋯** de cada track tiene dos acciones. Está en el Resumen, en la vista del track y en el encabezado de su área en **Por área**.
+
+- **Archivar track**: el track sale del Resumen, de la barra lateral, de ⌘K y de los selectores, pero **sus tickets siguen dentro**. El aviso ofrece **Deshacer**. Los archivados aparecen al final de Tracks, en **Tracks archivados**, para abrirlos o restaurarlos. En **Todo el equipo**, sus tickets quedan plegados bajo el nombre del track con la etiqueta Archivado.
+- **Eliminar track…**: para tracks creados por error. Elige a qué track mover sus tareas y su feedback y pulsa **Eliminar y mover**; así no se pierde ningún ticket. Eliminar no se puede deshacer desde la web.
+
+Solo una persona puede archivar o eliminar, y el track predeterminado no tiene este menú. Ver [la API](api.md#archivar-y-eliminar-tracks).
+
 ### Ir a…
 
 Pulsa ⌘K en Mac o Ctrl+K en otros sistemas, o **Buscar o ir a…** en la barra lateral (el icono de búsqueda en el teléfono). Escribe parte del nombre de un track, un código como `DEMO-018` o palabras del título. Los tracks se filtran al instante y sin importar tildes. Las tareas y el feedback se buscan en todo el proyecto. Muévete con ↑ y ↓ y pulsa Enter para abrir; Escape cierra y devuelve el foco a donde estabas. Por ejemplo, ⌘K, "pag" y Enter abre el track Pagos.

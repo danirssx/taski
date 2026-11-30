@@ -95,8 +95,8 @@ export class Operations {
   async listAreas(input: unknown) {
     record(input, []);
     const items = await this.trackPlans().list();
-    return { items: items.map(({ areaId, label, priority, targetDate, version, updatedBy, updatedAt }) =>
-      ({ id: areaId, label, priority, targetDate, version, updatedBy, updatedAt })) };
+    return { items: items.map(({ areaId, label, state, priority, targetDate, version, updatedBy, updatedAt }) =>
+      ({ id: areaId, label, state, priority, targetDate, version, updatedBy, updatedAt })) };
   }
   private async position() {
     await this.service.repository.initialize(this.config.project);

@@ -21,6 +21,8 @@ import { useTrackPlans } from "./use-track-plans.ts";
 import { SummaryActions, SummaryView } from "../summary/summary-view.tsx";
 import { useSummary } from "../summary/use-summary.ts";
 import { SidebarTracks, TrackChips, TrackOverview } from "../summary/track-view.tsx";
+import { TrackMenu, useTrackActions } from "../summary/track-actions.tsx";
+import type { TrackNotice } from "../summary/track-actions.tsx";
 import { GoTo, GoToButton } from "./go-to.tsx";
 import { HorizonDocPage, HorizonList } from "../horizon/horizon.tsx";
 import { useHorizonList } from "../horizon/use-horizon.ts";
@@ -44,6 +46,9 @@ export function Workspace({ client, access, member, theme, onTheme, onExpired, o
   const [grouping, setGrouping] = useState(readGrouping);
   const [feedbackFilter, setFeedbackFilter] = useState<FeedbackFilter>(readFeedbackFilter);
   const [notice, setNotice] = useState("");
+  // An optional button (for example, "Deshacer") shown with the notice that carries the same text.
+  const [noticeAction, setNoticeAction] = useState<TrackNotice>();
+  const afterTrackDeleted = useRef<(areaId: string) => void>(() => undefined);
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState("");
   const [composingFeedback, setComposingFeedback] = useState(false);
@@ -64,9 +69,27 @@ export function Workspace({ client, access, member, theme, onTheme, onExpired, o
   const trackPlans = useTrackPlans(client, member?.id, `${view}:${trackId}`);
   const summary = useSummary(client, member?.id, `${view}:${trackId}`, onExpired);
   const tracks = summary.summary?.tracks ?? [];
-  const currentTrack = trackView ? tracks.find((entry) => entry.id === trackId) : undefined;
+  const currentTrack = trackView ? tracks.find((entry) => entry.id === trackId) ?? summary.summary?.archived?.find((entry) => entry.id === trackId) : undefined;
   const unknownTrack = trackView && !!summary.summary && !currentTrack;
-  const plans = { ...trackPlans, client, onExpired, refresh: () => { trackPlans.refresh(); summary.refresh(); } };
+  const trackActions = useTrackActions(client, {
+    defaultAreaId: list.project?.defaultAreaId, onExpired,
+    onChanged: () => { trackPlans.refresh(); summary.refresh(); list.refresh(); },
+    onNotice: (next) => { setDeletion(undefined); setNotice(next.text); setNoticeAction(next); },
+    onDeleted: (areaId) => afterTrackDeleted.current(areaId),
+  });
+  const allTracks = [...trackPlans.tracks.values()];
+  const renderTrackActions = (areaId: string) => {
+    const track = trackPlans.tracks.get(areaId);
+    return track ? <TrackMenu track={track} tracks={allTracks} actions={trackActions} /> : null;
+  };
+  const plans = { ...trackPlans, client, onExpired, refresh: () => { trackPlans.refresh(); summary.refresh(); },
+    renderActions: (track: { id: string }) => renderTrackActions(track.id), restore: trackActions.restore };
+  // Selectors offer active tracks; archived ones stay as labels (and as the current value of their tickets); deleted ones vanish.
+  const plansLoaded = trackPlans.tracks.size > 0;
+  const areaOptions = (list.project?.areas ?? []).filter((area) => !plansLoaded || trackPlans.tracks.has(area.id))
+    .map((area) => ({ ...area, archived: trackPlans.tracks.get(area.id)?.state === "archived" }));
+  const selectProject = list.project && { ...list.project, areas: areaOptions };
+  const activeAreaOptions = areaOptions.filter((area) => !area.archived);
   route.setBase(placePath(place));
   const horizon = useHorizonList(client, member?.id, onExpired);
   const feedbackDone = useFeedbackDone(client, (row, done) => {
@@ -209,6 +232,7 @@ export function Workspace({ client, access, member, theme, onTheme, onExpired, o
     setDeletion(undefined);
     setNotice("");
   };
+  afterTrackDeleted.current = (areaId) => { if (trackView && trackId === areaId) selectView("summary"); };
   openTrack.current = (id) => { if (!capture.busy && !capture.recording && !capture.attempt) selectView("track", id); };
   return <div className="app" data-detail={route.selected ? "open" : undefined}>
     <WorkspaceSidebar brand={brandName} project={projectName} members={list.project?.members ?? access?.members ?? []}
@@ -236,13 +260,15 @@ export function Workspace({ client, access, member, theme, onTheme, onExpired, o
             <WorkspaceIcon name="plus" />Nueva tarea
           </Button>}
         </div>}
-        {horizonView && !docId && <HorizonList client={client} items={horizon.items} error={horizon.error} project={list.project}
+        {horizonView && !docId && <HorizonList client={client} items={horizon.items} error={horizon.error} project={selectProject}
           onOpen={(id) => selectView("horizon", "", id)} onRefresh={horizon.refresh} onExpired={onExpired} />}
-        {horizonView && docId && <HorizonDocPage key={docId} client={client} id={docId} project={list.project} onExpired={onExpired}
+        {horizonView && docId && <HorizonDocPage key={docId} client={client} id={docId} project={selectProject} onExpired={onExpired}
           onBack={() => { horizon.refresh(); selectView("horizon"); }} onSaved={horizon.refresh}
           onDeleted={() => { horizon.refresh(); selectView("horizon"); setNotice("Documento eliminado."); }} />}
         {deletion && <StatusMessage title={deletion.message} />}
-        {notice && !deletion && <StatusMessage title={notice} />}
+        {notice && !deletion && <StatusMessage title={notice}>
+          {noticeAction?.action && noticeAction.text === notice && <Button variant="secondary" onClick={() => { setNotice(""); noticeAction.action!.run(); }}>{noticeAction.action.label}</Button>}
+        </StatusMessage>}
         {summaryView && signOutError && <StatusMessage tone="error" title={signOutError} />}
         {trackView && currentTrack && <TrackOverview track={currentTrack} plans={plans} />}
         {unknownTrack && <StatusMessage tone="error" title="Este track no está en la configuración de la instalación.">
@@ -252,13 +278,15 @@ export function Workspace({ client, access, member, theme, onTheme, onExpired, o
           <Button variant="secondary" onClick={() => { feedbackDone.clearError(); list.refresh(); }}>Actualizar lista</Button>
         </StatusMessage>}
         {summaryView && <SummaryView model={summary} project={list.project} navigation={{
+          renderActions: renderTrackActions,
+          onRestore: (areaId) => { const track = trackPlans.tracks.get(areaId); if (track) trackActions.restore(track); },
           onOpenTrack: (areaId) => selectView("track", areaId),
           onOpenTicket: (key) => { setDeletion(undefined); void route.open(key); },
           onReview: () => selectView("review"),
           onFeedback: () => selectView("feedback"),
         }} />}
         {!summaryView && !unknownTrack && !horizonView && <>
-        {!feedback && !trackView && <WorkspaceToolbar search={search} onSearch={setSearch} areas={list.project?.areas ?? []}
+        {!feedback && !trackView && <WorkspaceToolbar search={search} onSearch={setSearch} areas={activeAreaOptions}
           area={area} onArea={setArea} onRefresh={list.refresh} grouping={grouping} onGrouping={(next) => {
             setGrouping(next);
             saveGrouping(next);
@@ -274,7 +302,7 @@ export function Workspace({ client, access, member, theme, onTheme, onExpired, o
           setNotice("");
           feedbackDone.clearError();
         }} />}
-        <TicketList key={`${view}:${activeArea}`} rows={list.rows} feedback={feedback} project={list.project} selected={route.selected}
+        <TicketList key={`${view}:${activeArea}`} rows={list.rows} feedback={feedback} project={selectProject} selected={route.selected}
           onToggleDone={feedback ? (row) => void feedbackDone.toggle(row) : undefined} pendingDone={feedbackDone.pending}
           plans={feedback || trackView ? undefined : plans} hideArea={trackView}
           search={feedback || trackView ? "" : search} presentation={trackView ? "list" : presentation}
@@ -299,7 +327,7 @@ export function Workspace({ client, access, member, theme, onTheme, onExpired, o
     </div>
     <GoTo ref={goTo} client={client} tracks={tracks} docs={horizon.items} onDoc={(id) => selectView("horizon", "", id)} project={list.project} onExpired={onExpired}
       onTrack={(id) => selectView("track", id)} onTicket={(key) => { setDeletion(undefined); void route.open(key); }} />
-    <TicketPanel route={route} client={client} project={list.project} onSaved={() => { list.refresh(); summary.refresh(); }} onExpired={onExpired}
+    <TicketPanel route={route} client={client} project={selectProject} onSaved={() => { list.refresh(); summary.refresh(); }} onExpired={onExpired}
       onDeleted={(type, closed) => {
         setDeletion({ message: type === "feedback" ? "Feedback eliminado." : "Tarea eliminada.", closed });
         list.refresh();

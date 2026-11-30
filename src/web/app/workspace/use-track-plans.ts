@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import type { TaskiClient, Track } from "../../../client/index.ts";
 
 /**
@@ -20,4 +21,9 @@ export function useTrackPlans(client: TaskiClient, memberId: string | undefined,
   }, [client, memberId, place, revision]);
   return { tracks, refresh };
 }
-export type TrackPlans = ReturnType<typeof useTrackPlans> & { client: TaskiClient; onExpired: () => void };
+export type TrackPlans = ReturnType<typeof useTrackPlans> & {
+  client: TaskiClient; onExpired: () => void;
+  /** Archive/delete menu for a track, when the workspace offers it. */
+  renderActions?: (track: Track) => ReactNode;
+  restore?: (track: Track) => void;
+};

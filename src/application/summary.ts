@@ -31,6 +31,8 @@ export interface Summary {
   feedbackOpen: number;
   closedLast7Days: { count: number; items: ClosedTask[] };
   tracks: TrackSummary[];
+  /** Archived tracks, with their progress, outside totals, reminders and the chat text. */
+  archived: TrackSummary[];
   text: string;
 }
 
@@ -58,7 +60,7 @@ export class SummaryService {
     const tasks = (areaId: string, status: TicketStatus) => counts
       .filter((row) => row.type === "task" && row.areaId === areaId && row.status === status)
       .reduce((sum, row) => sum + row.count, 0);
-    const tracks = plans.map((plan): TrackSummary => {
+    const all = plans.map((plan): TrackSummary & { state: string } => {
       const done = tasks(plan.areaId, "done");
       const inReview = tasks(plan.areaId, "in_review");
       const total = done + inReview + tasks(plan.areaId, "todo") + tasks(plan.areaId, "in_progress");
@@ -67,17 +69,22 @@ export class SummaryService {
         daysLeft: plan.targetDate ? daysBetween(today, plan.targetDate) : null,
         health: trackHealth(plan.targetDate, done, total, today),
         done, inReview, remaining: total - done - inReview, total, percent: percent(done, total),
-        next: step ? { key: step.key, title: step.title, status: step.status, assigneeId: step.assigneeId } : null };
+        next: step ? { key: step.key, title: step.title, status: step.status, assigneeId: step.assigneeId } : null, state: plan.state };
     }).sort((a, b) => a.priority - b.priority
       || (a.targetDate ?? "9999-12-31").localeCompare(b.targetDate ?? "9999-12-31")
       || order.get(a.id)! - order.get(b.id)!);
+    const strip = ({ state: _state, ...track }: TrackSummary & { state: string }): TrackSummary => track;
+    const tracks = all.filter((track) => track.state === "active").map(strip);
+    const archived = all.filter((track) => track.state === "archived").map(strip);
     const sum = (key: "done" | "inReview" | "remaining" | "total") => tracks.reduce((value, track) => value + track[key], 0);
     const totals = { done: sum("done"), inReview: sum("inReview"), remaining: sum("remaining"), total: sum("total"), percent: 0 };
     totals.percent = percent(totals.done, totals.total);
     const feedbackOpen = counts.filter((row) => row.type === "feedback" && row.status !== "done").reduce((value, row) => value + row.count, 0);
     const heading = `${this.context.project.name} · ${new Intl.DateTimeFormat("es", { weekday: "short", day: "numeric", month: "short", timeZone: timezone }).format(new Date(now)).replace(/[.,]/g, "")}`;
+    const activeIds = new Set(tracks.map((track) => track.id));
+    const recent = closed.filter((item) => activeIds.has(item.areaId));
     return { today, timezone, totals, feedbackOpen,
-      closedLast7Days: { count: closed.length, items: closed.slice(0, recentItems) },
-      tracks, text: progressText(heading, tracks, totals) };
+      closedLast7Days: { count: recent.length, items: recent.slice(0, recentItems) },
+      tracks, archived, text: progressText(heading, tracks, totals) };
   }
 }
