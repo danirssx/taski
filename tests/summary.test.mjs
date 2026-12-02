@@ -106,3 +106,16 @@ test("MCP get_summary returns the same recap and a compact text form", async () 
   assert.match(text.structuredContent.text, /▓▓▓▓▓▓▓░░░ 69 % · 20\/29/);
   await client.close();
 });
+
+test("tracks created in Taski join the summary after configured areas on ties", async () => {
+  await call("areas/compras", "PATCH", { create: true, expectedVersion: 0, idempotencyKey: "create-compras", label: "Compras" });
+  await call("areas/agenda", "PATCH", { create: true, expectedVersion: 0, idempotencyKey: "create-agenda", label: "Agenda" });
+  await task("Comparar proveedores", "compras", "done");
+  await task("Pedir presupuesto", "compras", "todo");
+  const summary = await call("summary");
+  // Priority first, then date; tracks without a date keep the list order: configured, then created in creation order.
+  assert.deepEqual(summary.tracks.map((track) => track.id), ["web", "general", "compras", "agenda"]);
+  const compras = summary.tracks[2];
+  assert.deepEqual([compras.label, compras.done, compras.total, compras.percent, compras.next.title], ["Compras", 1, 2, 50, "Pedir presupuesto"]);
+  assert.match((await call("summary?format=text")).text, /^Compras {2}▓▓▓▓▓░░░░░ 50 % · 1\/2$/m);
+});

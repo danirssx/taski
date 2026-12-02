@@ -1327,7 +1327,7 @@
       },
       "patch": {
         "operationId": "update_area",
-        "description": "Set a track's priority and/or targetDate (null clears it). Supply expectedVersion from list_areas; reuse idempotencyKey on retries.",
+        "description": "Set a track's label, priority and/or targetDate (null clears it). Supply expectedVersion from list_areas; reuse idempotencyKey on retries. To create a track send create true, a new lowercase areaId, expectedVersion 0 and label.",
         "parameters": [
           {
             "name": "areaId",
@@ -1390,6 +1390,14 @@
                       "null"
                     ],
                     "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "create": {
+                    "const": true
                   }
                 },
                 "required": [
@@ -1406,6 +1414,11 @@
                   {
                     "required": [
                       "targetDate"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "label"
                     ]
                   }
                 ]
@@ -1456,7 +1469,7 @@
     "/api/v1/areas": {
       "get": {
         "operationId": "list_areas",
-        "description": "List tracks (configured areas) with priority 1-3 (1 highest), targetDate YYYY-MM-DD or null, and version. Unplanned tracks report priority 2, no date and version 0.",
+        "description": "List all tracks (get_project has only configured ones) with priority 1-3 (1 highest), targetDate YYYY-MM-DD or null, and version. Unplanned tracks report priority 2, no date and version 0.",
         "parameters": [],
         "responses": {
           "200": {
@@ -2964,6 +2977,14 @@
               "null"
             ],
             "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "create": {
+            "const": true
           }
         },
         "required": [
@@ -2981,6 +3002,11 @@
           {
             "required": [
               "targetDate"
+            ]
+          },
+          {
+            "required": [
+              "label"
             ]
           }
         ]

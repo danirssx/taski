@@ -13,7 +13,8 @@ const sidebar = (page) => page.getByRole("region", { name: "Tracks" }).filter({ 
 test("tracks open from the sidebar and digit shortcuts, keep their URL and switch with chips", async ({ page }) => {
   await enter(page);
   const list = sidebar(page);
-  await expect(list.getByRole("button")).toHaveCount(2);
+  await expect(list.getByRole("listitem")).toHaveCount(2);
+  await expect(list.getByRole("button", { name: "Nuevo track" })).toBeVisible();
   await expect(list).toContainText("Teclas 1–2 abren cada track");
   const labels = await list.locator(".sidebar-tracks__label").allTextContents();
   const api = await (await page.request.get(`${app}/api/v1/summary`)).json();
@@ -72,7 +73,7 @@ test("a task captured in a track is created there and closing its detail returns
 test("an unknown track explains it and returns to the summary", async ({ page }) => {
   await enter(page);
   await page.goto(`${app}/track/inexistente`);
-  await expect(page.getByRole("alert")).toContainText("Este track no está en la configuración");
+  await expect(page.getByRole("alert")).toContainText("Este track no existe o fue eliminado");
   await page.getByRole("button", { name: "Volver al resumen" }).click();
   await expect(page).toHaveURL(`${app}/`);
 });

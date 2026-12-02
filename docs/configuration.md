@@ -27,7 +27,7 @@ Todos son obligatorios salvo `timezone`; el preset demo muestra los valores inic
 | locale | Literal `es` | Solo español implementado. No constituye un motor de traducciones. |
 | timezone | Zona IANA, opcional; `UTC` si se omite | Define "hoy" para el [resumen](api.md#resumen-del-proyecto): días restantes, tracks vencidos y cerradas en siete días. Por ejemplo, `America/Caracas`. Una zona inexistente produce error al validar. |
 | members | 1–50 objetos | id único y estable; name de 1–100 caracteres; defaultView `work` o `feedback`. Es preferencia de presentación, no un rol. |
-| areas | 1–50 objetos | id único y estable; label de 1–64 caracteres. |
+| areas | 1–50 objetos | id único y estable; label de 1–64 caracteres. Son los tracks configurados; personas y agentes pueden [crear otros en Taski](api.md#crear-y-renombrar-tracks) o renombrarlos sin cambiar este campo. |
 | defaultAreaId | ID de una de las áreas | Referencia validada; no puede apuntar a un área inexistente. |
 | statusLabels | Claves exactas todo/in_progress/in_review/done | Rótulos de 1–64 caracteres; cambiar texto conserva el ID de estado. |
 | typeLabels | Claves exactas task/feedback | Rótulos de 1–64 caracteres; tipos separados de estados. |
@@ -36,6 +36,15 @@ Todos son obligatorios salvo `timezone`; el preset demo muestra los valores inic
 | brand.accentLight / accentDark | Color hex de seis dígitos | Acento para cada tema. El parser valida formato; revisar contraste visual al crear un tema. |
 
 Los textos se recortan en sus extremos; los IDs/prefijo exigen su formato exacto. Se permiten nombres iguales para personas distintas: las referencias siempre usan ID. Rótulos vacíos, IDs repetidos, referencias inválidas y campos no previstos producen error.
+
+### Áreas configuradas y tracks creados en Taski
+
+Los tracks tienen dos orígenes:
+
+- **Configurados**: las `areas` de esta configuración. Cambiarlas exige editar la configuración, incrementar `configVersion` y volver a desplegar. `defaultAreaId` siempre apunta a una de ellas.
+- **Creados en Taski**: viven en D1 y se crean con `update_area` desde la API, el MCP o la web, sin desplegar. Un nombre guardado en Taski también sustituye al `label` de un área configurada.
+
+`get_project` y `GET /api/v1/project` devuelven solo las áreas configuradas, para que `configVersion` siga sirviendo de caché. La lista completa de tracks, con sus nombres actuales, es `list_areas` (`GET /api/v1/areas`). Si más adelante añades a la configuración un área con el mismo ID que un track creado en Taski, pasa a ser un área configurada y conserva su plan y su nombre guardado.
 
 ## Personalizar y verificar
 

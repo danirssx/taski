@@ -47,11 +47,11 @@ export class TicketService {
     this.repository = repository; this.context = context; this.runtime = runtime; this.trackStates = trackStates;
   }
 
-  /** New work never goes to an archived or deleted track; tickets already there keep their area. */
+  /** New work never goes to an unknown, archived or deleted track; tickets already there keep their area. */
   private async activeArea(areaId: string | undefined): Promise<void> {
     if (areaId === undefined || !this.trackStates) return;
     const state = (await this.trackStates()).get(areaId);
-    if (state === "deleted") throw new TaskiError("UNKNOWN_AREA");
+    if (state === undefined || state === "deleted") throw new TaskiError("UNKNOWN_AREA");
     if (state === "archived") throw new TaskiError("AREA_ARCHIVED", "This track is archived; restore it or choose another track");
   }
 
@@ -73,7 +73,9 @@ export class TicketService {
       changes.assigneeId = source.assigneeId as string | null;
     }
     if ("areaId" in source) {
-      if (!this.context.areas.some((a) => a.id === source.areaId)) throw new TaskiError("UNKNOWN_AREA");
+      // With track states, tracks created in Taski count too; the async check runs before writing or listing.
+      if (this.trackStates) text(source.areaId, "areaId", 64);
+      else if (!this.context.areas.some((a) => a.id === source.areaId)) throw new TaskiError("UNKNOWN_AREA");
       changes.areaId = source.areaId as string;
     }
     if ("type" in source) {
@@ -138,6 +140,7 @@ export class TicketService {
       throw new TaskiError("INVALID_CURSOR", "Invalid position for the selected list order");
     }
     this.changes(filters);
+    if (filters.areaId !== undefined && this.trackStates && !(await this.trackStates()).has(filters.areaId)) throw new TaskiError("UNKNOWN_AREA");
     await this.repository.initialize(this.context.project);
     return this.repository.list(query);
   }

@@ -12,7 +12,7 @@ Los recibos almacenan key/URL/versión/campos afectados y commentId cuando exist
 
 ## Tracks
 
-Cambiar la prioridad o la fecha de un track usa el mismo patrón en un solo `db.batch`: reserva de reintento, alta o edición de `area_plans`, evento en `area_activity` y recibo confirmado. La actividad de tickets exige un ticket, por eso los tracks tienen su propia tabla append-only con área, versión, snapshot del actor, hora del servidor y cambios antes/después. Dos primeras ediciones simultáneas de un track confirman una sola versión; la otra recibe `VERSION_CONFLICT`.
+Crear un track, renombrarlo o cambiar su prioridad o su fecha usa el mismo patrón en un solo `db.batch`: reserva de reintento, alta o edición de `area_plans`, evento en `area_activity` y recibo confirmado. La actividad de tickets exige un ticket, por eso los tracks tienen su propia tabla append-only con área, versión, snapshot del actor, hora del servidor y cambios antes/después. Dos primeras ediciones simultáneas de un track confirman una sola versión; la otra recibe `VERSION_CONFLICT`. Al crear un track, el evento de la versión 1 registra `created: true` y los valores iniciales (`label` y, si se enviaron, `priority` y `targetDate`). Si dos peticiones crean el mismo ID a la vez, una recibe `AREA_EXISTS`.
 
 ## Horizonte
 

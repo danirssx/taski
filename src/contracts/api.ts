@@ -50,14 +50,18 @@ export interface ProjectResult {
 }
 
 export type Priority = 1 | 2 | 3;
-/** A configured area with its plan. Unplanned tracks report priority 2, no date and version 0. */
+/**
+ * A track: a configured area or one created in Taski, with its plan. `listAreas` is the full list; the project only has
+ * configured areas. Unplanned tracks report priority 2, no date and version 0.
+ */
 export type TrackState = "active" | "archived";
 export interface Track {
   id: string; label: string; state: TrackState; priority: Priority; targetDate: string | null; version: number;
   updatedBy: string | null; updatedAt: string | null;
 }
 export interface TrackList { items: Track[] }
-export interface UpdateTrack { expectedVersion: number; idempotencyKey: string; priority?: Priority; targetDate?: string | null }
+/** With `create: true`, `expectedVersion: 0`, a new areaId and a label, it creates the track. A label on an existing track renames it. */
+export interface UpdateTrack { expectedVersion: number; idempotencyKey: string; priority?: Priority; targetDate?: string | null; label?: string; create?: true }
 export interface TrackReceipt { areaId: string; version: number; changed: string[] }
 
 export type TrackHealth = "late" | "risk" | "ok" | "none";

@@ -11,10 +11,11 @@ Plan para que Taski sirva como recap rápido: ver cómo va cada track, qué venc
 | T5 · Navegación por track | Implementada: [tracks en la web](web.md#tracks) |
 | T6 · Ir a… (⌘K) | Implementado: [búsqueda `query`](api.md#cursores-y-contexto-conocido) y [paleta en la web](web.md#ir-a) |
 | T7 · Validación y entrega | Recorrido automático y capturas en la [verificación](verification/tracks.md). Pendiente con el equipo: iPhone físico, formato de Telegram y despliegue. |
+| T8 · Tracks creados en Taski | Implementado: `update_area` crea y renombra tracks desde la [API](api.md#crear-y-renombrar-tracks), el [MCP](mcp.md#catorce-herramientas) y la [web](web.md#crear-y-renombrar-un-track), sin editar la configuración |
 
 ## Conceptos
 
-- **Track**: un área configurada de la instalación (por ejemplo, Pagos o Limpieza) a la que se añade **prioridad** (P1–P3) y una **fecha límite** opcional. Los IDs y etiquetas de las áreas siguen en la configuración. Prioridad y fecha cambian con frecuencia, por eso se guardan en D1 y se auditan.
+- **Track**: un área de la instalación (por ejemplo, Pagos o Limpieza) a la que se añade **prioridad** (P1–P3) y una **fecha límite** opcional. Puede venir de la configuración o crearse en Taski (T8). Prioridad, fecha, nombre y tracks nuevos se guardan en D1 y se auditan. `list_areas` es la lista completa.
 - **Progreso de un track**: tareas `done` / tareas totales del área. Solo cuenta el tipo `task`, porque el feedback no mide avance. Las tareas `in_review` se muestran como un segmento aparte, más claro.
 - **Estado de un track**, calculado en el dominio a partir de la fecha de la instalación:
   - **Vencido**: la fecha ya pasó y el progreso no llega al 100%.
@@ -119,6 +120,17 @@ Hoy la lista pagina de 20 en 20, y las cifras no pueden calcularse en el navegad
 - Recorrido completo con datos ficticios en escritorio y en un iPhone físico, siguiendo la [matriz de accesibilidad](verification/b7-accessibility.md).
 - Actualizar [README](../README.md), el [roadmap](roadmap.md) y las capturas.
 - Revisar que el texto de Telegram coincida con el que ya usa el equipo.
+
+## T8 · Tracks creados en Taski
+
+Antes, crear un track exigía editar la configuración de la instalación y volver a desplegar. Ahora personas y agentes lo crean con la operación que ya existía, sin una herramienta MCP nueva:
+
+- **Migración** `0012_track_labels.sql`: añade `area_plans.label` (1–64 caracteres o `NULL`). Una fila cuyo `area_id` no está en la configuración y tiene `label` es un track creado en Taski. En un área configurada, `label` la renombra. Los triggers de versión y la prohibición de borrar filas siguen igual.
+- **Crear**: `update_area` con `create: true`, un `areaId` nuevo, `expectedVersion: 0` y `label`. El ID sigue la regla de la configuración: minúscula inicial y hasta 48 minúsculas, dígitos, `_` o `-`. Prioridad (P2 por omisión) y fecha son opcionales. Si el ID ya existe, también el de un track eliminado, devuelve `AREA_EXISTS`. Se admiten hasta 50 tracks creados en Taski (`AREA_LIMIT`).
+- **Renombrar**: `label` con la versión actual, sin `create`. Crear exige `create: true` porque un área configurada que nunca se editó también tiene versión 0: sin ese indicador, intentar «crear» un ID ya configurado lo renombraría. Con él devuelve `AREA_EXISTS`.
+- **Una sola lista de tracks**: `list_areas`, el resumen, los tickets, Horizonte y la web usan las áreas configuradas, en el orden de la configuración, seguidas de los tracks creados en Taski, por orden de creación. `get_project` sigue devolviendo solo la configuración, para conservar `configVersion`/`notModified`.
+- **Permisos**: personas y agentes crean y renombran, con auditoría, versión e idempotencia. Archivar, restaurar y eliminar siguen reservados a personas. El track predeterminado (`defaultAreaId`) sigue en la configuración.
+- **Web**: **Nuevo track** en la barra lateral y junto a la lista de Tracks del Resumen. El ID se genera desde el nombre y se puede editar. La vista del track permite cambiar el nombre al editar su plan.
 
 ## Decisiones abiertas
 

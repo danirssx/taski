@@ -38,7 +38,7 @@ export async function mcp(request: Request, env: AccessEnvironment, config: Inst
     const areas = new AreaPlanService(new D1AreaPlanRepository(env.DB), config, runtime);
     const operations = new Operations(new TicketService(new D1TicketRepository(env.DB), config, runtime, () => areas.states()), config,
       areas, new SummaryService(new D1SummaryRepository(env.DB), areas, config, runtime),
-      new HorizonService(new D1HorizonRepository(env.DB), config, runtime));
+      new HorizonService(new D1HorizonRepository(env.DB), config, runtime, () => areas.states()));
     const handler = createMcpHandler(() => {
       const server = new McpServer({ name: "taski", version: "0.0.0" }, { instructions: serverInstructions, jsonSchemaValidator: validator });
       for (const tool of tools) {

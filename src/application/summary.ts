@@ -18,7 +18,6 @@ export interface SummaryRepository {
 export interface SummaryContext {
   readonly project: { readonly name: string };
   readonly timezone?: string;
-  readonly areas: readonly { readonly id: string; readonly label: string }[];
 }
 export interface TrackSummary {
   id: string; label: string; priority: Priority; targetDate: string | null; daysLeft: number | null; health: TrackHealth;
@@ -56,7 +55,8 @@ export class SummaryService {
     const [counts, steps, closed, plans] = await Promise.all([
       this.repository.counts(), this.repository.nextSteps(), this.repository.closedSince(since), this.areas.list(),
     ]);
-    const order = new Map(this.context.areas.map(({ id }, index) => [id, index]));
+    // Ties keep the track list order: configured areas first, then tracks created in Taski.
+    const order = new Map(plans.map(({ areaId }, index) => [areaId, index]));
     const tasks = (areaId: string, status: TicketStatus) => counts
       .filter((row) => row.type === "task" && row.areaId === areaId && row.status === status)
       .reduce((sum, row) => sum + row.count, 0);

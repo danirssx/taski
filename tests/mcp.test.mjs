@@ -155,3 +155,26 @@ test("MCP agents read tracks and set priority and target date with version check
   const stale = await client.callTool({ name: "update_area", arguments: { areaId: "web", expectedVersion: web.version, idempotencyKey: "mcp-stale", priority: 3 } });
   assert.equal(stale.isError, true); assert.match(stale.content[0].text, /VERSION_CONFLICT/);
 });
+
+test("MCP agents create and rename tracks with update_area, then file tickets in them", async () => {
+  const client = await connect();
+  const tool = (await client.listTools()).tools.find((t) => t.name === "update_area");
+  assert.match(tool.description, /expectedVersion 0 and label/);
+  assert.equal(tool.inputSchema.properties.label.maxLength, 64);
+  const create = { areaId: "pagos", create: true, expectedVersion: 0, idempotencyKey: "mcp-create-pagos", label: "Pagos", targetDate: "2026-12-31" };
+  const receipt = payload(await client.callTool({ name: "update_area", arguments: create }));
+  assert.deepEqual(receipt, { areaId: "pagos", version: 1, changed: ["created", "label", "targetDate"] });
+  assert.deepEqual(payload(await client.callTool({ name: "update_area", arguments: create })), receipt);
+  const taken = await client.callTool({ name: "update_area", arguments: { ...create, idempotencyKey: "mcp-create-again" } });
+  assert.equal(taken.isError, true); assert.match(taken.content[0].text, /AREA_EXISTS/);
+  payload(await client.callTool({ name: "update_area", arguments: { areaId: "pagos", expectedVersion: 1, idempotencyKey: "mcp-rename", label: "Cobros" } }));
+  const tracks = payload(await client.callTool({ name: "list_areas", arguments: {} })).items;
+  assert.deepEqual(tracks.at(-1), { id: "pagos", label: "Cobros", state: "active", priority: 2, targetDate: "2026-12-31", version: 2,
+    updatedBy: "alex", updatedAt: tracks.at(-1).updatedAt });
+  const project = payload(await client.callTool({ name: "get_project", arguments: {} })).project;
+  assert(!project.areas.some((area) => area.id === "pagos"), "get_project keeps the configured areas");
+  const ticket = payload(await client.callTool({ name: "create_ticket", arguments: { title: "Conciliar transferencias", areaId: "pagos", idempotencyKey: "mcp-ticket-pagos" } }));
+  assert.equal(payload(await client.callTool({ name: "get_ticket", arguments: { key: ticket.key } })).ticket.areaId, "pagos");
+  const unknown = await client.callTool({ name: "create_ticket", arguments: { title: "Sin track", areaId: "compras", idempotencyKey: "mcp-ticket-unknown" } });
+  assert.equal(unknown.isError, true); assert.match(unknown.content[0].text, /UNKNOWN_AREA/);
+});
