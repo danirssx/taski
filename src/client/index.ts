@@ -1,4 +1,4 @@
-import type { ActivityResult, Calendar, CalendarQuery, CalendarResponse, CreateTicket, ListOptions, ListResult, ListView, Mutation, HorizonDocResult, HorizonList, HorizonReceipt, HorizonStatus, ProjectResult, ProjectSummary, SaveHorizon, ProjectSummaryText, Receipt, TicketResult, TicketView, TrackList, TrackReceipt, UpdateTicket, UpdateTrack } from "../contracts/api.ts";
+import type { ActivityResult, Calendar, CalendarFeedList, CalendarQuery, CalendarResponse, CreatedCalendarFeed, CreateTicket, ListOptions, ListResult, ListView, Mutation, HorizonDocResult, HorizonList, HorizonReceipt, HorizonStatus, ProjectResult, ProjectSummary, SaveHorizon, ProjectSummaryText, Receipt, TicketResult, TicketView, TrackList, TrackReceipt, UpdateTicket, UpdateTrack } from "../contracts/api.ts";
 import type { Attachment, AttachmentContentType, AttachmentList } from "../contracts/attachments.ts";
 export type * from "../contracts/api.ts";
 export * from "../contracts/attachments.ts";
@@ -84,6 +84,10 @@ export class TaskiClient {
     if (response.status === 304) return { notModified: true, etag: received ?? etag ?? "" };
     return { notModified: false, etag: received, calendar: await this.readResponse<Calendar>(response) };
   }
+  /** Calendar subscription links need a web session; agents cannot create them. */
+  listCalendarFeeds(): Promise<CalendarFeedList> { return this.request("calendar/feeds"); }
+  createCalendarFeed(label?: string): Promise<CreatedCalendarFeed> { return this.request("calendar/feeds", "POST", label === undefined ? {} : { label }); }
+  revokeCalendarFeed(id: string): Promise<{ id: string; revoked: true }> { return this.request(`calendar/feeds/${encodeURIComponent(id)}`, "DELETE"); }
   getSummaryText(): Promise<ProjectSummaryText> { return this.request(`summary${this.query({ format: "text" })}`); }
   listAreas(): Promise<TrackList> { return this.request("areas"); }
   /** Changes the plan or label; `create: true`, `expectedVersion: 0`, a new areaId and a label create the track. */

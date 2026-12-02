@@ -159,6 +159,20 @@
 .cal-form__error { margin: 6px 0 0; color: var(--error); font-size: 13px; }
 .cal-form__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 .cal-form__actions .button--quiet { margin-right: auto; color: var(--error); }
+.cal-subscribe { display: inline-flex; align-items: center; gap: 6px; }
+.cal-feeds { width: min(520px, calc(100vw - 32px)); }
+.cal-feeds h3 { margin: 18px 0 8px; font-size: 13px; }
+.cal-feeds__intro, .cal-feeds__note, .cal-feeds__warning { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.5; }
+.cal-feeds__new { display: grid; gap: 8px; padding: 12px; margin-top: 14px; border-radius: var(--radius); background: var(--hover); }
+.cal-feeds__new h3 { margin: 0; }
+.cal-feeds__new input { min-height: 38px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--surface); color: var(--text); padding: 6px 10px; font: 12px/1.4 ui-monospace, monospace; }
+.cal-feeds__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.cal-feeds__actions a.button { display: inline-flex; align-items: center; color: var(--text); text-decoration: none; }
+.cal-feeds__warning { color: var(--late-ink); }
+.cal-feeds__list ul { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 6px; }
+.cal-feeds__list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+.cal-feeds__list li span { display: grid; }
+.cal-feeds__list small { color: var(--muted); font-size: 11px; }
 .cal-fab { position: fixed; right: 16px; bottom: calc(20px + env(safe-area-inset-bottom)); z-index: 20; min-height: 48px; border-radius: 999px; padding-inline: 18px; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 6px 18px rgb(0 0 0 / .2); }
 
 @media (max-width: 1100px) {
@@ -175,6 +189,8 @@
   .cal-cell .cal-chip__title, .cal-cell .cal-chip__time { display: none; }
   .cal-cell .cal-chip { width: auto; min-height: 10px; padding: 3px; justify-content: center; }
   .cal-hints { display: none; }
+  .cal-subscribe { min-height: 40px; }
+  .cal-feeds__actions .button, .cal-feeds__list .button { min-height: 44px; }
   .cal-filter { min-height: 36px; }
   .cal-form input, .cal-form select { font-size: 16px; min-height: 44px; }
   .cal-form__actions .button { min-height: 44px; }

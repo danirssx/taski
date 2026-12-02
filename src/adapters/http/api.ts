@@ -18,14 +18,22 @@ import { runtime } from "../worker/runtime.ts";
 import { errorResponse, jsonBody } from "./body.ts";
 import { attachments } from "./attachments.ts";
 import { D1Attachments } from "../storage/d1-attachments.ts";
+import { feedSettings, feedToken, publicFeed } from "./calendar-feeds.ts";
 
 export async function api(request: Request, env: AccessEnvironment & { ATTACHMENTS?: R2Bucket }, config: InstallationConfig): Promise<Response> {
   try {
-    const actor = await new TeamAccess(env, config).authenticate(request, "http");
+    const access = new TeamAccess(env, config);
     const url = new URL(request.url);
-    const parts = url.pathname.split("/").filter(Boolean).map(decodeURIComponent);
     const areas = new AreaPlanService(new D1AreaPlanRepository(env.DB), config, runtime);
     const tickets = new TicketService(new D1TicketRepository(env.DB), config, runtime, () => areas.states());
+    // A subscription link carries its own credential: calendar apps cannot sign in or send headers.
+    const link = feedToken(url.pathname);
+    if (link) {
+      const calendar = new CalendarService(new D1CalendarRepository(env.DB), areas, config, runtime);
+      return await publicFeed(request, link, env.DB, config, calendar, await access.fingerprint(), () => tickets.repository.initialize(config.project));
+    }
+    const actor = await access.authenticate(request, "http");
+    const parts = url.pathname.split("/").filter(Boolean).map(decodeURIComponent);
     if (parts[2] === "tickets" && parts[4] === "attachments" && (parts.length === 5 || parts.length === 6)) {
       const ticket = await tickets.get(parts[3]!);
       return await attachments(request, new D1Attachments(env.DB), env.ATTACHMENTS, ticket, parts[5], actor);
@@ -40,6 +48,9 @@ export async function api(request: Request, env: AccessEnvironment & { ATTACHMEN
         : key === "open" && value === "true" ? true : value;
     }
     let operation: OperationName | undefined, input: unknown = query, allow = "GET";
+    if (parts[2] === "calendar" && parts[3] === "feeds" && (parts.length === 4 || parts.length === 5)) {
+      return await feedSettings(request, parts, env.DB, config, actor, await access.fingerprint());
+    }
     if (parts.length === 3 && parts[2] === "calendar") {
       if (request.method !== "GET") return new Response(null, { status: 405, headers: { allow } });
       return await calendarResponse(request, calendar, query, () => tickets.repository.initialize(config.project));

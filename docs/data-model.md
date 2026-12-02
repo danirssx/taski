@@ -14,6 +14,8 @@ La migración `0012_track_labels.sql` añade `area_plans.label`, de 1 a 64 carac
 
 La migración `0013_ticket_due.sql` añade `tickets.due`, la [fecha de entrega](api.md#fecha-de-entrega) en la hora local de la instalación: `YYYY-MM-DD` o `YYYY-MM-DDTHH:MM`, o `NULL`. Un `CHECK` rechaza fechas inexistentes, horas fuera de 00:00–23:59 y otras longitudes, también si se escribe fuera de la aplicación. El índice parcial `tickets_due` cubre los tickets visibles con fecha; como el texto se ordena igual que las fechas, el calendario selecciona días completos comparando cadenas.
 
+La migración `0014_calendar_feeds.sql` crea `calendar_feeds` para los [enlaces de suscripción](api.md#suscripción-al-calendario): `member_id`, `label`, `token_hash` (SHA-256 del token, único; el token no se guarda), `code_fingerprint` (huella del código del equipo vigente al crearlo), `created_at`, `last_used_at` (se actualiza como mucho una vez por hora) y `revoked_at`. Un enlace vale solo si no está revocado y su huella coincide con el código actual.
+
 La migración `0010_horizon.sql` crea `horizon_docs` y `horizon_activity` para [Horizonte](horizonte.md). Cada documento guarda su título, estado, track opcional y bloques en un array JSON, con versión y borrado lógico. Los triggers exigen versión 1 al crear y versión+1 al editar, impiden borrar filas y hacen la actividad solo de alta.
 
 La instalación vincula project.id/prefix al primer uso. Reutilizar la base con otro ID/prefijo produce conflicto, sin reescribir tickets. Un proyecto distinto usa otra base. Los rótulos y nombres siguen en configuración; los registros guardan IDs de referencia y snapshots de actor para mantener la atribución histórica.

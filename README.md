@@ -63,7 +63,7 @@ El [spike experimental de B0](experiments/b0/README.md) sí puede ejecutarse con
 - [Q2 · Imágenes, voz, sticky notes, WhatsApp y guía MCP en la web](docs/q2.md)
 - [Horizonte · documentos para lo que viene](docs/horizonte.md) y su [verificación](docs/verification/horizonte.md)
 - [Resumen y tracks · plan por bloques](docs/tracks.md) y su [verificación](docs/verification/tracks.md)
-- [Calendario · plan por bloques](docs/calendario.md): fecha de entrega, API y vista Calendario disponibles; suscripción ICS en curso
+- [Calendario · plan por bloques](docs/calendario.md) y su [verificación](docs/verification/calendario.md)
 - [Auditoría de Linear](docs/benchmarks/linear-baseline.md), [contrato candidato](docs/benchmarks/contract.md) y [protocolo comparativo](docs/benchmarks/protocol.md)
 
 ## Licencia
