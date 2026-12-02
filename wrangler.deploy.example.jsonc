@@ -9,7 +9,7 @@
   "assets": {
     "directory": "dist/app",
     "binding": "ASSETS",
-    "run_worker_first": ["/", "/api/*", "/mcp", "/health", "/t/*", "/track/*", "/horizonte", "/horizonte/*"]
+    "run_worker_first": ["/", "/api/*", "/mcp", "/health", "/t/*", "/track/*", "/horizonte", "/horizonte/*", "/calendario"]
   },
   "secrets": {
     "required": ["TASKI_INSTALLATION_JSON", "TASKI_TEAM_ACCESS_CODE"]

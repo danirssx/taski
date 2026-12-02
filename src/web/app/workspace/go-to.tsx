@@ -7,7 +7,7 @@ import { WorkspaceIcon } from "../shared/marks.tsx";
 
 /** `returnTo` is where focus goes back on close; Safari does not focus a clicked button, so the trigger passes itself. */
 export interface GoToHandle { open: (returnTo?: HTMLElement) => void }
-type Result = { kind: "track"; track: TrackSummary } | { kind: "doc"; doc: HorizonSummary } | { kind: "ticket"; ticket: WorkSummary };
+type Result = { kind: "place" } | { kind: "track"; track: TrackSummary } | { kind: "doc"; doc: HorizonSummary } | { kind: "ticket"; ticket: WorkSummary };
 
 /** Accent- and case-insensitive match for track names typed in Spanish. */
 function normalize(text: string): string {
@@ -20,8 +20,8 @@ function normalize(text: string): string {
  */
 export const GoTo = forwardRef<GoToHandle, {
   client: TaskiClient; tracks: readonly TrackSummary[]; docs?: readonly HorizonSummary[] | undefined; project: ProjectResult["project"];
-  onTrack: (id: string) => void; onTicket: (key: string) => void; onDoc?: (id: string) => void; onExpired: () => void;
-}>(function GoTo({ client, tracks, docs = [], project, onTrack, onTicket, onDoc, onExpired }, ref) {
+  onTrack: (id: string) => void; onTicket: (key: string) => void; onDoc?: (id: string) => void; onCalendar?: () => void; onExpired: () => void;
+}>(function GoTo({ client, tracks, docs = [], project, onTrack, onTicket, onDoc, onCalendar, onExpired }, ref) {
   const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
@@ -61,7 +61,9 @@ export const GoTo = forwardRef<GoToHandle, {
   const trackResults = tracks.filter((track) => !wanted || normalize(track.label).includes(wanted));
   // Horizonte documents appear only when searching, so the palette opens on the short track list.
   const docResults = wanted ? docs.filter((doc) => normalize(`${doc.title} ${doc.excerpt}`).includes(wanted)).slice(0, 5) : [];
-  const results: Result[] = [...trackResults.map((track) => ({ kind: "track" as const, track })),
+  // The calendar is offered when the search names it ("cal", "calendario", "agenda").
+  const placeResults: Result[] = onCalendar && wanted.length >= 3 && ["calendario", "agenda", "fechas"].some((word) => word.startsWith(wanted)) ? [{ kind: "place" }] : [];
+  const results: Result[] = [...placeResults, ...trackResults.map((track) => ({ kind: "track" as const, track })),
     ...docResults.map((doc) => ({ kind: "doc" as const, doc })),
     ...tickets.map((ticket) => ({ kind: "ticket" as const, ticket }))];
   const selected = Math.min(active, Math.max(0, results.length - 1));
@@ -71,7 +73,8 @@ export const GoTo = forwardRef<GoToHandle, {
     if (!result) return;
     returnFocus.current = null;
     dialog.current?.close();
-    if (result.kind === "track") onTrack(result.track.id);
+    if (result.kind === "place") onCalendar?.();
+    else if (result.kind === "track") onTrack(result.track.id);
     else if (result.kind === "doc") onDoc?.(result.doc.id);
     else onTicket(result.ticket.key);
   }
@@ -84,6 +87,13 @@ export const GoTo = forwardRef<GoToHandle, {
     const isActive = index === selected;
     const common = { id: optionId(index), role: "option", "aria-selected": isActive, className: "go-to__option",
       onMouseMove: () => setActive(index), onClick: () => choose(result) } as const;
+    if (result.kind === "place") {
+      return <li key="place-calendar" {...common}>
+        <WorkspaceIcon name="calendar" />
+        <span className="go-to__title">Calendario</span>
+        <span className="go-to__meta">Vista</span>
+      </li>;
+    }
     if (result.kind === "track") {
       const { track } = result;
       return <li key={`track-${track.id}`} {...common}>
@@ -127,6 +137,10 @@ export const GoTo = forwardRef<GoToHandle, {
       <Button variant="secondary" className="go-to__close" onClick={() => dialog.current?.close()}>Esc</Button>
     </div>
     <div id={`${id}-list`} role="listbox" aria-label="Resultados" className="go-to__results">
+      {placeResults.length > 0 && <ul role="group" aria-labelledby={`${id}-places`}>
+        <li role="presentation" id={`${id}-places`} className="go-to__group">Vistas</li>
+        {results.map((result, index) => result.kind === "place" ? option(result, index) : null)}
+      </ul>}
       {trackResults.length > 0 && <ul role="group" aria-labelledby={`${id}-tracks`}>
         <li role="presentation" id={`${id}-tracks`} className="go-to__group">Tracks</li>
         {results.map((result, index) => result.kind === "track" ? option(result, index) : null)}

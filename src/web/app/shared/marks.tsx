@@ -1,5 +1,6 @@
 const glyphs = {
   summary: "M4 20V11 M10 20V5 M16 20v-6 M21 20H3",
+  calendar: "M4 6h16v15H4z M4 10h16 M8 3v5 M16 3v5 M8 14h2 M14 14h2 M8 17h2",
   horizon: "M2 18h20 M6 18a6 6 0 0 1 12 0 M12 5v3 M4.9 9.9l2.1 2.1 M19.1 9.9 17 12 M5 21h14",
   copy: "M9 9h11v11H9z M5 15H4V4h11v1",
   upload: "M12 16V4 M7 9l5-5 5 5 M4 20h16",

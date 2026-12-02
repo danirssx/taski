@@ -44,7 +44,7 @@ export function useTicketList(client: TaskiClient, memberId: string | undefined,
       try {
         const [config, page] = await Promise.all([
           client.getProject(),
-          view === "summary" || view === "horizon" ? Promise.resolve({ items: [], nextCursor: null }) : firstPage(client, { view: "work", order: "recent", limit: 20, type: view === "feedback" ? "feedback" : "task",
+          view === "summary" || view === "horizon" || view === "calendar" ? Promise.resolve({ items: [], nextCursor: null }) : firstPage(client, { view: "work", order: "recent", limit: 20, type: view === "feedback" ? "feedback" : "task",
             ...(view === "mine" ? { assigneeId: memberId! } : {}),
             ...(view === "review" ? { status: "in_review" as const } : {}),
             ...(view === "feedback" && feedbackFilter === "open" ? { open: true as const } : {}),

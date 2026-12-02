@@ -28,8 +28,9 @@ import { GoTo, GoToButton } from "./go-to.tsx";
 import { HorizonDocPage, HorizonList } from "../horizon/horizon.tsx";
 import { useHorizonList } from "../horizon/use-horizon.ts";
 import type { GoToHandle } from "./go-to.tsx";
-import { horizonFromPath, initialPlace, placePath, savePlace, trackFromPath, views } from "./views.ts";
-import type { Place, View } from "./views.ts";
+import { CalendarView } from "../calendar/calendar-view.tsx";
+import { calendarFromPath, horizonFromPath, initialPlace, placePath, savePlace, trackFromPath, views } from "./views.ts";
+import type { CalendarPlace, Place, View } from "./views.ts";
 import { FeedbackFilterControl, WorkspaceMobileAccount, WorkspaceSidebar, WorkspaceToolbar, WorkspaceTopbar } from "./workspace-chrome.tsx";
 
 const emptyFeedback: Record<FeedbackFilter, string> = {
@@ -54,6 +55,8 @@ export function Workspace({ client, access, member, theme, onTheme, onExpired, o
   const [signOutError, setSignOutError] = useState("");
   const [composingFeedback, setComposingFeedback] = useState(false);
   const [deletion, setDeletion] = useState<{ message: string; closed: boolean }>();
+  // Bumped when a ticket changes outside the calendar (detail panel), so the calendar revalidates its ETag.
+  const [calendarRevision, setCalendarRevision] = useState(0);
   const workspaceHeading = useRef<HTMLHeadingElement>(null);
   const goTo = useRef<GoToHandle>(null);
   const compact = useCompactLayout();
@@ -61,6 +64,8 @@ export function Workspace({ client, access, member, theme, onTheme, onExpired, o
     : member ? initialPlace(member.id, access) : { view: "team", trackId: "" };
   const { view, trackId, docId } = place;
   const horizonView = view === "horizon";
+  const calendarView = view === "calendar";
+  const calendarMode = place.calendar?.mode ?? (compact ? "agenda" : "month");
   const feedback = view === "feedback";
   const summaryView = view === "summary";
   const trackView = view === "track";
@@ -136,9 +141,11 @@ export function Workspace({ client, access, member, theme, onTheme, onExpired, o
     function follow() {
       const fromPath = trackFromPath(location.pathname);
       const doc = horizonFromPath(location.pathname);
-      if (fromPath) setSelection({ memberId: member!.id, view: "track", trackId: fromPath });
+      const calendar = calendarFromPath(location.pathname, location.search);
+      if (calendar) setSelection({ memberId: member!.id, view: "calendar", trackId: "", calendar });
+      else if (fromPath) setSelection({ memberId: member!.id, view: "track", trackId: fromPath });
       else if (doc !== undefined) setSelection({ memberId: member!.id, view: "horizon", trackId: "", ...(doc ? { docId: doc } : {}) });
-      else if (location.pathname === "/") setSelection((current) => current?.view === "track" || current?.view === "horizon"
+      else if (location.pathname === "/") setSelection((current) => current?.view === "track" || current?.view === "horizon" || current?.view === "calendar"
         ? { memberId: member!.id, view: "summary", trackId: "" } : current);
     }
     window.addEventListener("popstate", follow);
@@ -146,7 +153,9 @@ export function Workspace({ client, access, member, theme, onTheme, onExpired, o
   }, [member]);
 
   useEffect(() => {
-    if (member && selection?.memberId === member.id) savePlace(member.id, { view: selection.view, trackId: selection.trackId, ...(selection.docId ? { docId: selection.docId } : {}) });
+    if (member && selection?.memberId === member.id) savePlace(member.id, { view: selection.view, trackId: selection.trackId, ...(selection.docId ? { docId: selection.docId } : {}),
+      // The calendar remembers its view in this tab, not the day: coming back opens on today.
+      ...(selection.calendar?.mode ? { calendar: { mode: selection.calendar.mode } } : {}) });
   }, [member, selection]);
 
   // Digits 1–9 open tracks in sidebar order, unless typing or a dialog is open.
@@ -243,6 +252,14 @@ export function Workspace({ client, access, member, theme, onTheme, onExpired, o
     selectView("track", id);
     setNotice(`Track «${label}» creado.`);
   };
+  // Moving through days replaces the address; switching view or jumping to today adds a history entry.
+  const selectCalendar = (next: CalendarPlace, replace = false) => {
+    const nextPlace: Place = { view: "calendar", trackId: "", calendar: next };
+    setSelection({ memberId: member.id, ...nextPlace });
+    const base = placePath(nextPlace);
+    route.setBase(base);
+    if (!route.selected && `${location.pathname}${location.search}` !== base) history[replace ? "replaceState" : "pushState"](null, "", base);
+  };
   afterTrackDeleted.current = (areaId) => { if (trackView && trackId === areaId) selectView("summary"); };
   openTrack.current = (id) => { if (!capture.busy && !capture.recording && !capture.attempt) selectView("track", id); };
   return <div className="app" data-detail={route.selected ? "open" : undefined}>
@@ -268,7 +285,7 @@ export function Workspace({ client, access, member, theme, onTheme, onExpired, o
               <WorkspaceIcon name="plus" />Nuevo feedback
             </Button>}
           {summaryView && <SummaryActions model={{ ...summary, refresh: () => { summary.refresh(); trackPlans.refresh(); } }} />}
-          {!feedback && !summaryView && !horizonView && <Button variant="primary" disabled={capture.busy || !!capture.attempt} onClick={() => document.getElementById("capture-title")?.focus()}>
+          {!feedback && !summaryView && !horizonView && !calendarView && <Button variant="primary" disabled={capture.busy || !!capture.attempt} onClick={() => document.getElementById("capture-title")?.focus()}>
             <WorkspaceIcon name="plus" />Nueva tarea
           </Button>}
         </div>}
@@ -277,6 +294,11 @@ export function Workspace({ client, access, member, theme, onTheme, onExpired, o
         {horizonView && docId && <HorizonDocPage key={docId} client={client} id={docId} project={selectProject} onExpired={onExpired}
           onBack={() => { horizon.refresh(); selectView("horizon"); }} onSaved={horizon.refresh}
           onDeleted={() => { horizon.refresh(); selectView("horizon"); setNotice("Documento eliminado."); }} />}
+        {calendarView && <CalendarView client={client} memberId={member.id} project={list.project} mode={calendarMode}
+          date={place.calendar?.date} revision={calendarRevision} fallbackToday={summary.summary?.today} compact={compact}
+          onPlace={(next, replace) => selectCalendar(next, replace)} onCreated={() => summary.refresh()} onExpired={onExpired}
+          onOpenTrack={(areaId) => selectView("track", areaId)}
+          onOpenTicket={(key) => { setDeletion(undefined); void route.open(key); }} />}
         {deletion && <StatusMessage title={deletion.message} />}
         {notice && !deletion && <StatusMessage title={notice}>
           {noticeAction?.action && noticeAction.text === notice && <Button variant="secondary" onClick={() => { setNotice(""); noticeAction.action!.run(); }}>{noticeAction.action.label}</Button>}
@@ -298,7 +320,7 @@ export function Workspace({ client, access, member, theme, onTheme, onExpired, o
           onReview: () => selectView("review"),
           onFeedback: () => selectView("feedback"),
         }} />}
-        {!summaryView && !unknownTrack && !horizonView && <>
+        {!summaryView && !unknownTrack && !horizonView && !calendarView && <>
         {!feedback && !trackView && <WorkspaceToolbar search={search} onSearch={setSearch} areas={activeAreaOptions}
           area={area} onArea={setArea} onRefresh={list.refresh} grouping={grouping} onGrouping={(next) => {
             setGrouping(next);
@@ -339,12 +361,14 @@ export function Workspace({ client, access, member, theme, onTheme, onExpired, o
       </main>
     </div>
     <GoTo ref={goTo} client={client} tracks={tracks} docs={horizon.items} onDoc={(id) => selectView("horizon", "", id)} project={list.project} onExpired={onExpired}
+      onCalendar={() => selectView("calendar")}
       onTrack={(id) => selectView("track", id)} onTicket={(key) => { setDeletion(undefined); void route.open(key); }} />
-    <TicketPanel route={route} client={client} project={selectProject} onSaved={() => { list.refresh(); summary.refresh(); }} onExpired={onExpired}
+    <TicketPanel route={route} client={client} project={selectProject} onSaved={() => { list.refresh(); summary.refresh(); setCalendarRevision((value) => value + 1); }} onExpired={onExpired}
       onDeleted={(type, closed) => {
         setDeletion({ message: type === "feedback" ? "Feedback eliminado." : "Tarea eliminada.", closed });
         list.refresh();
         summary.refresh();
+        setCalendarRevision((value) => value + 1);
       }} />
   </div>;
 }
