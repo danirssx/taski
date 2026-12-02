@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { TrackSummary } from "../../../client/index.ts";
 import { Button } from "../../components.tsx";
 import { TrackPlanControl } from "../workspace/track-plan.tsx";
@@ -5,8 +6,10 @@ import type { TrackPlans } from "../workspace/use-track-plans.ts";
 import { healthLabels, plural, relativeDays } from "./format.ts";
 
 /** Sidebar list: every track by priority, with a mini bar and its 1–9 shortcut. */
-export function SidebarTracks({ tracks, active, disabled, onOpen }: {
+export function SidebarTracks({ tracks, active, disabled, onOpen, footer }: {
   tracks: readonly TrackSummary[]; active: string | undefined; disabled: boolean; onOpen: (id: string) => void;
+  /** "Nuevo track" action below the list. */
+  footer?: ReactNode;
 }) {
   if (!tracks.length) return null;
   return <section className="sidebar-tracks" aria-labelledby="sidebar-tracks-title">
@@ -23,6 +26,7 @@ export function SidebarTracks({ tracks, active, disabled, onOpen }: {
       </li>)}
     </ul>
     <p className="sidebar-tracks__hint">Teclas 1–{Math.min(9, tracks.length)} abren cada track</p>
+    {footer}
   </section>;
 }
 
@@ -61,7 +65,7 @@ export function TrackOverview({ track, plans }: { track: TrackSummary; plans: Tr
     <div className="track-overview__status">
       <span className="summary-health" data-health={track.health}><span aria-hidden="true" />{healthLabels[track.health]}</span>
       <span>{healthSentence(track)}</span>
-      {plan && <TrackPlanControl key={plan.id} track={plan} plans={plans} />}
+      {plan && <TrackPlanControl key={plan.id} track={plan} plans={plans} rename />}
     </div>
     <span className="summary-bar summary-bar--large" data-health={track.health} role="img"
       aria-label={`${track.percent}% terminado: ${track.done} de ${track.total}, ${track.inReview} por revisar, ${track.remaining} por hacer`}>

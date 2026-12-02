@@ -25,7 +25,7 @@ La barra lateral lista los tracks por prioridad y fecha, con una mini barra y su
 La vista de un track tiene su propia dirección, por ejemplo `/track/web`, que se puede recargar o compartir con el equipo. Incluye:
 
 - una fila de chips para saltar a otro track y **← Resumen** para volver;
-- el estado con una frase, por ejemplo "En riesgo · quedan 3 por hacer y 4 días", y la prioridad y la fecha editables;
+- el estado con una frase, por ejemplo "En riesgo · quedan 3 por hacer y 4 días", y el nombre, la prioridad y la fecha editables;
 - la barra grande con terminadas, por revisar, por hacer y total;
 - la captura en una línea: la tarea se crea en ese track;
 - las tareas del track por estado, con Terminado plegado.
@@ -38,6 +38,12 @@ El menú **⋯** de cada track tiene dos acciones. Está en el Resumen, en la vi
 - **Eliminar track…**: para tracks creados por error. Elige a qué track mover sus tareas y su feedback y pulsa **Eliminar y mover**; así no se pierde ningún ticket. Eliminar no se puede deshacer desde la web.
 
 Solo una persona puede archivar o eliminar, y el track predeterminado no tiene este menú. Ver [la API](api.md#archivar-y-eliminar-tracks).
+
+### Crear y renombrar un track
+
+Pulsa **Nuevo track** debajo de la lista de tracks de la barra lateral, o junto al título Tracks del Resumen (así también en el teléfono). Escribe el nombre: el ID se genera a partir de él y se puede editar antes de crear. Por ejemplo, "Pagos de diciembre" propone `pagos-de-diciembre`. El ID aparece en el enlace del track y no cambia después. Si ya existe un track con ese ID, también uno eliminado, Taski pide elegir otro. Al crear, se abre la vista del nuevo track.
+
+Para renombrar un track, ábrelo, pulsa **Editar** y cambia **Nombre** junto con la prioridad y la fecha. Los tracks que crea un agente por MCP aparecen al cambiar de vista, pulsar **Actualizar** en el Resumen o recargar la página, sin cambiar la configuración ni volver a desplegar: la web lee la lista de tracks de la [API](api.md#crear-y-renombrar-tracks).
 
 ### Ir a…
 

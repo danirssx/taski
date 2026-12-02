@@ -10,8 +10,10 @@ export class D1AreaPlanRepository implements AreaPlanRepository {
   constructor(db: D1Database) { this.db = db; }
 
   async plans(): Promise<AreaPlan[]> {
-    const { results } = await this.db.prepare("SELECT area_id,state,priority,target_date,version,updated_by,updated_at FROM area_plans ORDER BY area_id").all<Row>();
-    return results.map((row) => ({ areaId: row.area_id as string, state: row.state as TrackState, priority: row.priority as Priority,
+    // Creation order: the first audited event of each plan (version 1 always writes one in the same batch).
+    const { results } = await this.db.prepare(`SELECT p.area_id,p.label,p.state,p.priority,p.target_date,p.version,p.updated_by,p.updated_at,
+      (SELECT MIN(a.seq) FROM area_activity a WHERE a.area_id=p.area_id) AS created_seq FROM area_plans p ORDER BY created_seq, p.area_id`).all<Row>();
+    return results.map((row) => ({ areaId: row.area_id as string, label: row.label as string | null, state: row.state as TrackState, priority: row.priority as Priority,
       targetDate: row.target_date as string | null, version: row.version as number,
       updatedBy: row.updated_by as string, updatedAt: row.updated_at as string }));
   }
@@ -33,10 +35,10 @@ export class D1AreaPlanRepository implements AreaPlanRepository {
         .bind(...scope, m.fingerprint, m.at),
       // Version 1 inserts; a concurrent first write fails on the primary key. Later versions are checked by the update trigger.
       m.expectedVersion === 0
-        ? this.db.prepare("INSERT INTO area_plans(area_id,state,priority,target_date,version,updated_by,updated_at) VALUES(?,?,?,?,?,?,?)")
-          .bind(p.areaId, p.state, p.priority, p.targetDate, p.version, p.updatedBy, p.updatedAt)
-        : this.db.prepare("UPDATE area_plans SET state=?,priority=?,target_date=?,version=?,updated_by=?,updated_at=? WHERE area_id=?")
-          .bind(p.state, p.priority, p.targetDate, p.version, p.updatedBy, p.updatedAt, p.areaId),
+        ? this.db.prepare("INSERT INTO area_plans(area_id,label,state,priority,target_date,version,updated_by,updated_at) VALUES(?,?,?,?,?,?,?,?)")
+          .bind(p.areaId, p.label, p.state, p.priority, p.targetDate, p.version, p.updatedBy, p.updatedAt)
+        : this.db.prepare("UPDATE area_plans SET label=?,state=?,priority=?,target_date=?,version=?,updated_by=?,updated_at=? WHERE area_id=?")
+          .bind(p.label, p.state, p.priority, p.targetDate, p.version, p.updatedBy, p.updatedAt, p.areaId),
       // Deleting a track: one audited event per ticket, then every active task and feedback moves.
       // Removed tickets are immutable (update guard) and stay with the deleted track, invisible like it.
       ...(m.moveTo ? [
@@ -56,6 +58,7 @@ export class D1AreaPlanRepository implements AreaPlanRepository {
     } catch (error) {
       const confirmed = await this.replay(m.actor.memberId, m.operation, m.idempotencyKey, m.fingerprint);
       if (confirmed) return confirmed;
+      if (m.changes.created && /UNIQUE constraint failed: area_(plans|activity)/.test(String(error))) throw new TaskiError("AREA_EXISTS", "Another write created this track first");
       if (/VERSION_CONFLICT|UNIQUE constraint failed: area_(plans|activity)/.test(String(error))) throw new TaskiError("VERSION_CONFLICT");
       throw error;
     }

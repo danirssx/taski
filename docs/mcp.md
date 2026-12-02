@@ -70,7 +70,7 @@ Los esquemas de entrada/salida se publican en `tools/list`, desde el [contrato c
 
 | Herramienta | Entrada y resultado |
 | --- | --- |
-| `get_project` | `knownVersion` opcional; configuración y cursor actual. Si coincide, omite `project` con `notModified: true`. |
+| `get_project` | `knownVersion` opcional; configuración y cursor actual. Si coincide, omite `project` con `notModified: true`. Sus áreas son solo las configuradas; los tracks salen de `list_areas`. |
 | `list_tickets` | Filtros, `limit` y cursor. 20 resúmenes por defecto, máximo 50. Usa `order: "recent"` para ordenar por fecha de creación y `query` para buscar por código o título en todo el proyecto. `view: "work"` añade metadatos de UI y, con ese orden, la fecha de creación. |
 | `get_ticket` | `key`; `view: "work"` incluye descripción completa y cinco comentarios recientes. `full` añade identidad/fechas; los comentarios anteriores se paginan. |
 | `create_ticket` | `title`, `idempotencyKey` y campos opcionales; permite crear y asignar juntos. Devuelve recibo. |
@@ -78,12 +78,12 @@ Los esquemas de entrada/salida se publican en `tools/list`, desde el [contrato c
 | `add_comment` | `key`, versión, clave y `body`; recibo con `commentId`. |
 | `list_activity` | Cursor, límite y `ticketKey` opcional; cambios concretos, `nextCursor` y `hasMore`. |
 | `link_pull_request` | `key`, versión, clave y `url`; referencia manual auditada. Para retirar o combinar con estado usa `update_ticket` con `changes.prUrl`. Ver [regla compartida](api.md#referencia-manual-a-un-pr). |
-| `list_areas` | Sin argumentos. Tracks (áreas configuradas) con `state` (`active` o `archived`), prioridad 1–3, `targetDate` y versión. Un track sin plan devuelve prioridad 2, sin fecha y versión 0. |
+| `list_areas` | Sin argumentos. La lista completa de tracks: áreas configuradas y tracks creados en Taski, con nombre actual, `state` (`active` o `archived`), prioridad 1–3, `targetDate` y versión. Un área configurada sin plan devuelve prioridad 2, sin fecha y versión 0. |
 | `get_summary` | `format` opcional. Recap por track con progreso, estado, días restantes y siguiente paso; totales, feedback abierto y tareas cerradas en siete días. `format: "text"` devuelve solo el texto con barras. Ver [resumen en la API](api.md#resumen-del-proyecto). |
 | `list_horizon` | `status` y `areaId` opcionales. Documentos de [Horizonte](horizonte.md) con extracto, número de bloques y tareas hechas. |
 | `get_horizon` | `id`; devuelve el documento en Markdown, o en bloques con `format: "blocks"`. |
 | `save_horizon` | Sin `id` crea; con `id` y `expectedVersion` edita. Contenido en `markdown` o `blocks`; un `# Título` inicial fija el título. Ver [Horizonte en la API](api.md#horizonte). |
-| `update_area` | `areaId`, versión, clave y `priority` y/o `targetDate` (`YYYY-MM-DD` o `null`). Cambio auditado; recibo con `areaId`, versión y campos cambiados. Ver [tracks en la API](api.md#tracks-prioridad-y-fecha). |
+| `update_area` | `areaId`, versión, clave y `priority`, `targetDate` (`YYYY-MM-DD` o `null`) y/o `label`. Con un `areaId` nuevo, `expectedVersion: 0` y `label`, crea el track; si el ID existe, `AREA_EXISTS`. Cambio auditado; recibo con `areaId`, versión y campos cambiados. Ver [crear y renombrar tracks](api.md#crear-y-renombrar-tracks). |
 
 Ejemplos de argumentos ficticios, para un ticket cuya versión actual sea 1:
 
@@ -100,6 +100,14 @@ Para un track sin plan (versión 0), prioridad alta y fecha límite:
 ```json
 {"areaId":"web","expectedVersion":0,"idempotencyKey":"plan-web-001","priority":1,"targetDate":"2026-12-05"}
 ```
+
+Para crear un track que no aparece en `list_areas`, con un ID en minúsculas:
+
+```json
+{"areaId":"pagos","expectedVersion":0,"idempotencyKey":"crear-pagos-001","label":"Pagos"}
+```
+
+Un agente puede crear y renombrar tracks, con auditoría. Archivar, restaurar y eliminar siguen siendo acciones de una persona en la web.
 
 Consulta en la [API](api.md) las vistas, cursores, campos omitidos y recuperación incremental compartidos. Los límites de texto y las [reglas del núcleo](ticket-rules.md) también se aplican aquí. El cuerpo MCP admite hasta 1 MiB; no se trunca contenido para reducir su coste.
 
@@ -125,11 +133,11 @@ Sin argumentos imprime una medición nueva. `--write` actualiza el [informe vers
 
 | Artefacto medido | Tokens proxy | Bytes UTF-8 | Presupuesto proxy |
 | --- | --- | --- | --- |
-| `tools/list` completo + instrucciones | 4423 | 17628 | 4500 |
+| `tools/list` completo + instrucciones | 4470 | 17813 | 4500 |
 | Resultado de listar 20 resúmenes | 808 | 2616 | 1600 |
 | Recibo de crear/asignar | 63 | 200 | 200 |
 
-El presupuesto del catálogo subió de 4000 a 4500 tokens al añadir Horizonte (tres herramientas). Sus esquemas de salida usan objetos anidados sueltos para no crecer más.
+El presupuesto del catálogo subió de 4000 a 4500 tokens al añadir Horizonte (tres herramientas). Sus esquemas de salida usan objetos anidados sueltos para no crecer más. Crear y renombrar tracks amplía `update_area` con `label` en lugar de añadir una herramienta: el catálogo pasó de 4423 a 4470 tokens, dentro del mismo presupuesto.
 
 Se usa JSON canónico con claves ordenadas y `tiktoken==0.14.0/o200k_base`, incluyendo los envelopes `content`/`structuredContent` del resultado SDK. Se excluyen IDs JSON-RPC y cabeceras HTTP. El catálogo es el recibido de `tools/list`, con anotaciones y esquemas de salida, no una proyección del contrato B0. El informe incluye tamaños por herramienta; eso no demuestra qué definiciones carga un host con descubrimiento diferido.
 

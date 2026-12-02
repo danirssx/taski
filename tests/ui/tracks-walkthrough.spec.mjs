@@ -57,7 +57,7 @@ test("walkthrough: summary, tracks, Ir a… and feedback done on desktop and pho
   await expect(page).toHaveURL(`${app}/track/general`);
   await expect(page.getByRole("heading", { name: "General", level: 1 })).toBeVisible();
   await expect(page.getByRole("region", { name: "Progreso de General" })).toContainText("En riesgo");
-  await page.getByRole("button", { name: "Editar prioridad y fecha de General" }).click();
+  await page.getByRole("button", { name: "Editar nombre, prioridad y fecha de General" }).click();
   const form = page.getByRole("form", { name: "Plan de General" });
   await form.getByLabel("Listo antes de").fill(day(20));
   await form.getByRole("button", { name: "Guardar" }).click();

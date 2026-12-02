@@ -18,6 +18,8 @@ function saveSort(sort: SummarySort) {
 }
 
 export interface SummaryNavigation {
+  /** "Nuevo track" action next to the track list heading. */
+  newTrack?: ReactNode;
   /** Archive/delete menu for a track row, and restore for archived tracks. */
   renderActions?: (areaId: string) => ReactNode;
   onRestore?: (areaId: string) => void;
@@ -126,9 +128,12 @@ function Tracks({ summary, navigation }: { summary: ProjectSummary; navigation: 
   return <section className="summary-section" aria-labelledby="summary-tracks">
     <div className="summary-section__heading">
       <h2 id="summary-tracks">Tracks</h2>
-      <div className="presentation-control" role="group" aria-label="Ordenar tracks">
-        <Button aria-pressed={sort === "priority"} onClick={() => choose("priority")}>Prioridad</Button>
-        <Button aria-pressed={sort === "date"} onClick={() => choose("date")}>Fecha límite</Button>
+      <div className="summary-section__tools">
+        {navigation.newTrack}
+        <div className="presentation-control" role="group" aria-label="Ordenar tracks">
+          <Button aria-pressed={sort === "priority"} onClick={() => choose("priority")}>Prioridad</Button>
+          <Button aria-pressed={sort === "date"} onClick={() => choose("date")}>Fecha límite</Button>
+        </div>
       </div>
     </div>
     <ul className="summary-tracks">{tracks.map((track) =>

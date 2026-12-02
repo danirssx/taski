@@ -28,7 +28,7 @@ export async function api(request: Request, env: AccessEnvironment & { ATTACHMEN
       const ticket = await tickets.get(parts[3]!);
       return await attachments(request, new D1Attachments(env.DB), env.ATTACHMENTS, ticket, parts[5], actor);
     }
-    const horizon = new HorizonService(new D1HorizonRepository(env.DB), config, runtime);
+    const horizon = new HorizonService(new D1HorizonRepository(env.DB), config, runtime, () => areas.states());
     const operations = new Operations(tickets, config, areas, new SummaryService(new D1SummaryRepository(env.DB), areas, config, runtime), horizon);
     const query: Record<string, unknown> = {};
     for (const [key, value] of url.searchParams) {
@@ -60,7 +60,7 @@ export async function api(request: Request, env: AccessEnvironment & { ATTACHMEN
       allow = "PATCH, DELETE";
       if (request.method === "PATCH") {
         operation = "update_area";
-        input = { ...record(await jsonBody(request), ["expectedVersion", "idempotencyKey", "priority", "targetDate"]), areaId: parts[3] };
+        input = { ...record(await jsonBody(request), ["expectedVersion", "idempotencyKey", "priority", "targetDate", "label"]), areaId: parts[3] };
       } else if (request.method === "DELETE") {
         const body = record(await jsonBody(request), ["expectedVersion", "idempotencyKey", "moveTo"]);
         return Response.json(await areas.changeState("delete", { ...body, areaId: parts[3] }, actor), { headers: { "cache-control": "no-store" } });

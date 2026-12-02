@@ -25,14 +25,16 @@ export class HorizonService {
   readonly repository: HorizonRepository;
   readonly context: AreaContext;
   readonly runtime: Runtime;
-  constructor(repository: HorizonRepository, context: AreaContext, runtime: Runtime) {
-    this.repository = repository; this.context = context; this.runtime = runtime;
+  /** Every track (configured or created in Taski) with its state; without it, only configured areas are known. */
+  readonly trackStates: (() => Promise<ReadonlyMap<string, string>>) | undefined;
+  constructor(repository: HorizonRepository, context: AreaContext, runtime: Runtime, trackStates?: () => Promise<ReadonlyMap<string, string>>) {
+    this.repository = repository; this.context = context; this.runtime = runtime; this.trackStates = trackStates;
   }
 
   async list(input: unknown): Promise<HorizonSummary[]> {
     const args = record(input ?? {}, ["status", "areaId"]);
     const status = args.status === undefined ? undefined : horizonStatus(args.status);
-    const areaId = args.areaId === undefined ? undefined : this.area(args.areaId);
+    const areaId = args.areaId === undefined ? undefined : await this.area(args.areaId);
     return (await this.repository.list())
       .filter((doc) => (status === undefined || doc.status === status) && (areaId === undefined || doc.areaId === areaId))
       .sort((a, b) => statusOrder[a.status] - statusOrder[b.status] || b.updatedAt.localeCompare(a.updatedAt))
@@ -45,9 +47,12 @@ export class HorizonService {
     return doc;
   }
 
-  private area(value: unknown): string | null {
+  private async area(value: unknown): Promise<string | null> {
     if (value === null) return null;
-    if (!this.context.areas.some((area) => area.id === value)) throw new TaskiError("UNKNOWN_AREA");
+    const known = this.trackStates
+      ? typeof value === "string" && ![undefined, "deleted"].includes((await this.trackStates()).get(value))
+      : this.context.areas.some((area) => area.id === value);
+    if (!known) throw new TaskiError("UNKNOWN_AREA");
     return value as string;
   }
 
@@ -73,7 +78,7 @@ export class HorizonService {
     if (source.title !== undefined) changes.title = horizonTitle(source.title);
     else if (markdownTitle) changes.title = horizonTitle(markdownTitle);
     if (source.status !== undefined) changes.status = horizonStatus(source.status);
-    if (source.areaId !== undefined) changes.areaId = this.area(source.areaId);
+    if (source.areaId !== undefined) changes.areaId = await this.area(source.areaId);
     const create = source.id === undefined;
     const operation = create ? "create_horizon" : "update_horizon";
     const args: Record<string, unknown> = { ...source };

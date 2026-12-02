@@ -78,6 +78,7 @@ export class TaskiClient {
   getSummary(): Promise<ProjectSummary> { return this.request("summary"); }
   getSummaryText(): Promise<ProjectSummaryText> { return this.request(`summary${this.query({ format: "text" })}`); }
   listAreas(): Promise<TrackList> { return this.request("areas"); }
+  /** Changes the plan or label; `expectedVersion: 0` with a new areaId and a label creates the track. */
   updateArea(areaId: string, input: UpdateTrack): Promise<TrackReceipt> { return this.request(`areas/${encodeURIComponent(areaId)}`, "PATCH", input); }
   /** Web session only: archive keeps the tickets in the track; delete moves them to `moveTo`. */
   archiveArea(areaId: string, input: Mutation): Promise<TrackReceipt> { return this.request(`areas/${encodeURIComponent(areaId)}/archive`, "POST", input); }

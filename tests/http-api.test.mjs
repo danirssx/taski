@@ -183,3 +183,16 @@ test("query finds tickets by code or title across pages, ignoring ASCII case and
     assert.equal(invalid.status, 400, JSON.stringify(query));
   }
 });
+
+test("a track created through the API appears in the areas list while the cached project stays valid", async () => {
+  const project = await (await send("project")).json();
+  const created = await send("areas/compras", "PATCH", { expectedVersion: 0, idempotencyKey: "api-track", label: "Compras" });
+  assert.equal(created.status, 200);
+  const cached = await (await send(`project?knownVersion=${project.configVersion}`)).json();
+  assert.equal(cached.notModified, true, "tracks live in D1; the configuration version does not change");
+  const areas = await (await send("areas")).json();
+  assert.deepEqual(areas.items.map((item) => item.id), [...project.project.areas.map((area) => area.id), "compras"]);
+  const ticket = await (await send("tickets", "POST", { title: "Pedir presupuesto", areaId: "compras", idempotencyKey: "api-track-ticket" })).json();
+  const list = await (await send("tickets?areaId=compras&view=work")).json();
+  assert.deepEqual(list.items.map((item) => [item.key, item.areaId]), [[ticket.key, "compras"]]);
+});

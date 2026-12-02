@@ -6,9 +6,11 @@ La migración `0002_tickets.sql` crea tickets, comentarios, actividad y recibos 
 
 La migración `0008_ticket_deletion.sql` añade `tickets.deleted_at`. La operación de borrado marca esa fecha, avanza la versión y añade el evento y el recibo en un mismo batch. Las lecturas de tickets omiten filas eliminadas, incluidos accesos por ID o alias. Las filas y sus códigos se conservan para que la actividad siga siendo consultable.
 
-La migración `0009_area_plans.sql` crea `area_plans` y `area_activity`. `area_plans` guarda por área configurada la prioridad (1–3), la fecha límite opcional, la versión y la última persona o agente que la cambió. No guarda rótulos: siguen en la configuración. Un área sin fila equivale a prioridad 2, sin fecha y versión 0. Los triggers exigen versión 1 al insertar y versión+1 al actualizar, e impiden borrar planes.
+La migración `0009_area_plans.sql` crea `area_plans` y `area_activity`. `area_plans` guarda por área configurada la prioridad (1–3), la fecha límite opcional, la versión y la última persona o agente que la cambió. En esa migración no guardaba rótulos; la 0012 los añade para crear y renombrar tracks. Un área sin fila equivale a prioridad 2, sin fecha y versión 0. Los triggers exigen versión 1 al insertar y versión+1 al actualizar, e impiden borrar planes.
 
 La migración `0011_track_states.sql` añade `area_plans.state` (`active`, `archived` o `deleted`). Archivar o eliminar avanza la versión del plan y queda en `area_activity`. Al eliminar, el mismo batch inserta un evento por ticket y mueve los tickets activos al track elegido; los tickets ya eliminados no se modifican.
+
+La migración `0012_track_labels.sql` añade `area_plans.label`, de 1 a 64 caracteres o `NULL`. Una fila cuyo `area_id` no está en la configuración y tiene `label` es un track creado en Taski. En un área configurada, un `label` no nulo sustituye al rótulo de la configuración. Una fila sin `label` de un área que ya no está en la configuración se ignora, como antes. Los tracks creados se ordenan por su primer evento en `area_activity`. Sus filas tampoco se borran: un track eliminado conserva su ID para mantener el historial. Ver [crear y renombrar tracks](api.md#crear-y-renombrar-tracks).
 
 La migración `0010_horizon.sql` crea `horizon_docs` y `horizon_activity` para [Horizonte](horizonte.md). Cada documento guarda su título, estado, track opcional y bloques en un array JSON, con versión y borrado lógico. Los triggers exigen versión 1 al crear y versión+1 al editar, impiden borrar filas y hacen la actividad solo de alta.
 

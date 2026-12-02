@@ -6,7 +6,7 @@ El [OpenAPI 3.1](api/openapi.json) se genera desde los catorce contratos compart
 
 | Método/ruta | Operación |
 | --- | --- |
-| GET /api/v1/project | Configuración, miembros/áreas/rótulos, configVersion y cursor actual. knownVersion coincidente omite project. |
+| GET /api/v1/project | Configuración, miembros/áreas/rótulos, configVersion y cursor actual. knownVersion coincidente omite project. Las áreas son solo las configuradas; la lista completa de tracks está en `/areas`. |
 | GET /api/v1/tickets | 20 resúmenes por defecto, máximo 50. Filtros status, open, query, assigneeId, areaId y type, orden opcional y cursor opaco. |
 | POST /api/v1/tickets | Crear/asignar en una operación. Título + idempotencyKey obligatorios. |
 | GET /api/v1/tickets/{key} | summary/work/full; work incluye descripción íntegra y cinco comentarios recientes. |
@@ -21,8 +21,8 @@ El [OpenAPI 3.1](api/openapi.json) se genera desde los catorce contratos compart
 | GET /api/v1/horizon/{id} | Documento en Markdown; `format=blocks` lo devuelve por bloques. |
 | PATCH /api/v1/horizon/{id} | Editar título, estado, track o contenido con `expectedVersion` e `idempotencyKey`. |
 | DELETE /api/v1/horizon/{id} | Quitar un documento con sesión web. |
-| GET /api/v1/areas | Tracks: áreas configuradas con prioridad, fecha límite y versión. |
-| PATCH /api/v1/areas/{areaId} | Cambiar prioridad y/o fecha límite con `expectedVersion` e `idempotencyKey`. |
+| GET /api/v1/areas | Todos los tracks: áreas configuradas y tracks creados en Taski, con estado, prioridad, fecha límite y versión. |
+| PATCH /api/v1/areas/{areaId} | Cambiar nombre, prioridad y/o fecha límite con `expectedVersion` e `idempotencyKey`. Con `expectedVersion: 0`, un ID nuevo y `label`, crea el track. |
 | POST /api/v1/areas/{areaId}/archive y /restore | Archivar o restaurar un track con sesión web. |
 | DELETE /api/v1/areas/{areaId} | Eliminar un track con sesión web, moviendo sus tickets a `moveTo`. |
 
@@ -79,15 +79,35 @@ La regla admite HTTPS sin credenciales, parámetros ni fragmentos. Recorta espac
 
 ## Tracks: prioridad y fecha
 
-Un track es un área de la configuración con un plan: prioridad 1 (alta), 2 (media) o 3 (baja) y una fecha límite opcional `YYYY-MM-DD`. Los IDs y rótulos siguen en la configuración. El plan cambia con frecuencia y se guarda en D1. `GET /api/v1/areas` devuelve los tracks en el orden configurado. Un track que nunca se editó devuelve prioridad 2, `targetDate: null` y versión 0.
+Un track es un área con un plan: prioridad 1 (alta), 2 (media) o 3 (baja) y una fecha límite opcional `YYYY-MM-DD`. El área puede venir de la configuración o [crearse en Taski](#crear-y-renombrar-tracks). El plan, los nombres y los tracks creados se guardan en D1. `GET /api/v1/areas` es la lista completa: primero las áreas configuradas, en su orden, y después los tracks creados en Taski, por orden de creación. Un área configurada que nunca se editó devuelve prioridad 2, `targetDate: null` y versión 0.
 
-`PATCH /api/v1/areas/{areaId}` recibe `expectedVersion`, `idempotencyKey` y al menos `priority` o `targetDate`. `targetDate: null` quita la fecha. Ejemplo con datos ficticios para un track sin plan:
+`PATCH /api/v1/areas/{areaId}` recibe `expectedVersion`, `idempotencyKey` y al menos `priority`, `targetDate` o `label`. `targetDate: null` quita la fecha. Ejemplo con datos ficticios para un track sin plan:
 
 ```json
 {"expectedVersion":0,"idempotencyKey":"plan-web-001","priority":1,"targetDate":"2026-12-05"}
 ```
 
-El recibo devuelve `areaId`, la nueva versión y los campos cambiados. Una versión desactualizada devuelve `VERSION_CONFLICT`. Un área que no está en la configuración devuelve `UNKNOWN_AREA`. Una fecha inexistente, como `2026-02-30`, devuelve `INVALID_INPUT`. Enviar los mismos valores devuelve `EMPTY_UPDATE`. Personas y agentes pueden editar el plan, y cada cambio queda auditado.
+El recibo devuelve `areaId`, la nueva versión y los campos cambiados. Una versión desactualizada devuelve `VERSION_CONFLICT`. Un track que no existe devuelve `UNKNOWN_AREA`. Una fecha inexistente, como `2026-02-30`, devuelve `INVALID_INPUT`. Enviar los mismos valores devuelve `EMPTY_UPDATE`. Personas y agentes pueden editar el plan, y cada cambio queda auditado.
+
+### Crear y renombrar tracks
+
+Personas y agentes crean un track sin editar la configuración ni volver a desplegar. Envía `PATCH /api/v1/areas/{areaId}` con un ID nuevo, `expectedVersion: 0` y `label`. Ejemplo con datos ficticios:
+
+```json
+{"expectedVersion":0,"idempotencyKey":"crear-pagos-001","label":"Pagos","priority":1}
+```
+
+El recibo es `{"areaId":"pagos","version":1,"changed":["created","label","priority"]}`. Reglas:
+
+- El ID sigue la regla de la configuración: empieza con una minúscula y usa hasta 48 minúsculas, dígitos, `_` o `-`. Un ID con otro formato devuelve `INVALID_INPUT`. El nombre tiene de 1 a 64 caracteres.
+- Prioridad (2 por omisión) y `targetDate` son opcionales.
+- Si el ID ya existe, devuelve `AREA_EXISTS` (409). Esto incluye los tracks eliminados, cuyo ID queda reservado para conservar el historial. Antes de crear, consulta `GET /api/v1/areas`. Un área configurada que nunca se editó tiene versión 0, así que `expectedVersion: 0` y `label` la renombran en lugar de crear otra.
+- Se admiten hasta 50 tracks creados en Taski (`AREA_LIMIT`).
+- Reintentar con la misma clave devuelve el mismo recibo. Si dos peticiones crean el mismo ID a la vez, una recibe `AREA_EXISTS`.
+
+Para renombrar cualquier track, envía `label` con su versión actual, por ejemplo `{"expectedVersion":1,"idempotencyKey":"renombrar-pagos-001","label":"Cobros"}`. En un área configurada, el nombre guardado sustituye al de la configuración. `GET /api/v1/project` sigue devolviendo las áreas de la configuración, con su `configVersion`; usa `/areas` para mostrar los tracks.
+
+Un track creado en Taski funciona como uno configurado: admite tickets, filtros por `areaId`, documentos de Horizonte y aparece en el resumen. Se puede archivar, restaurar y eliminar igual, con sesión web. Crear y renombrar se registran en `area_activity`, como el resto de cambios.
 
 ### Archivar y eliminar tracks
 
@@ -100,13 +120,13 @@ Cada track tiene un `state`: `active` o `archived`. Los eliminados no aparecen e
 {"expectedVersion":2,"idempotencyKey":"eliminar-web-001","moveTo":"general"}
 ```
 
-El área sigue en la configuración de la instalación; para retirarla también de ahí, edita la configuración después.
+Si el track viene de la configuración, el área sigue en ella; para retirarla también de ahí, edita la configuración después. El ID de un track creado en Taski queda reservado y no se puede volver a crear.
 
 ## Resumen del proyecto
 
 `GET /api/v1/summary` responde "¿cómo vamos?" en una sola lectura. Los conteos salen de D1 con todas las filas, no de las páginas de la lista, y omiten los tickets eliminados.
 
-- `tracks`: ordenados por prioridad, después por fecha límite (sin fecha al final) y después por orden de configuración. Cada track trae:
+- `tracks`: ordenados por prioridad, después por fecha límite (sin fecha al final) y después por el orden de `GET /api/v1/areas` (áreas configuradas y luego tracks creados en Taski). Cada track trae:
   - `done`, `inReview`, `remaining`, `total` y `percent` (terminadas / total). Solo cuentan las tareas.
   - `daysLeft` y `health`: `late` si la fecha pasó y quedan tareas, `risk` si quedan siete días o menos y falta al menos el 25%, `ok` si tiene fecha y no cumple lo anterior, y `none` si no tiene fecha.
   - `next`: la tarea en curso más antigua; si no hay, una pendiente resaltada; si no, la pendiente más antigua.
@@ -152,7 +172,7 @@ Ejemplo con datos ficticios:
 {"idempotencyKey":"idea-escaneo-001","areaId":"web","markdown":"# Escanear facturas\n\nGenerar el pedido desde una foto.\n\n- [ ] Probar con un comercio"}
 ```
 
-`PATCH /api/v1/horizon/{id}` acepta los mismos campos más `expectedVersion`. Solo se registran los campos que cambian. Una versión desactualizada devuelve `VERSION_CONFLICT`, los mismos valores devuelven `EMPTY_UPDATE` y un track que no está en la configuración devuelve `UNKNOWN_AREA`.
+`PATCH /api/v1/horizon/{id}` acepta los mismos campos más `expectedVersion`. Solo se registran los campos que cambian. Una versión desactualizada devuelve `VERSION_CONFLICT`, los mismos valores devuelven `EMPTY_UPDATE` y un track que no existe o fue eliminado devuelve `UNKNOWN_AREA`.
 
 Cada bloque tiene:
 - `id` único (letras, dígitos, `_` o `-`);

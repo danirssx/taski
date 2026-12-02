@@ -16,8 +16,10 @@ export function formatTargetDate(value: string): string {
   return shortDate.format(Date.UTC(year!, month! - 1, day!));
 }
 
-export function TrackPlanControl({ track, plans }: { track: Track; plans: TrackPlans }) {
+/** Priority and target date; with `rename` (the track view), also the track name. */
+export function TrackPlanControl({ track, plans, rename = false }: { track: Track; plans: TrackPlans; rename?: boolean }) {
   const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(track.label);
   const [priority, setPriority] = useState<Priority>(track.priority);
   const [date, setDate] = useState(track.targetDate ?? "");
   const [busy, setBusy] = useState(false);
@@ -27,7 +29,7 @@ export function TrackPlanControl({ track, plans }: { track: Track; plans: TrackP
   const label = track.label;
 
   function open() {
-    setPriority(track.priority); setDate(track.targetDate ?? ""); setError(""); attempt.current = undefined; setEditing(true);
+    setName(track.label); setPriority(track.priority); setDate(track.targetDate ?? ""); setError(""); attempt.current = undefined; setEditing(true);
   }
   function close() { attempt.current = undefined; setError(""); setEditing(false); }
 
@@ -36,6 +38,10 @@ export function TrackPlanControl({ track, plans }: { track: Track; plans: TrackP
     if (busy) return;
     if (!attempt.current) {
       const changes: Partial<UpdateTrack> = {};
+      if (rename && name.trim() !== track.label) {
+        if (!name.trim()) { setError("Escribe un nombre para el track."); return; }
+        changes.label = name.trim();
+      }
       if (priority !== track.priority) changes.priority = priority;
       const targetDate = date || null;
       if (targetDate !== track.targetDate) changes.targetDate = targetDate;
@@ -55,7 +61,7 @@ export function TrackPlanControl({ track, plans }: { track: Track; plans: TrackP
         plans.refresh();
         setError("El track cambió en otra sesión. Revisa los valores actuales y vuelve a guardar.");
       } else if (explicit) {
-        setError("Revisa la prioridad y la fecha.");
+        setError(rename ? "Revisa el nombre, la prioridad y la fecha." : "Revisa la prioridad y la fecha.");
       } else {
         setError(`${operationError(failure, plans.onExpired)} Guardar reintenta el mismo cambio.`);
       }
@@ -69,12 +75,17 @@ export function TrackPlanControl({ track, plans }: { track: Track; plans: TrackP
       </span>
       <span className="track-plan__date">{track.targetDate
         ? <>Listo antes del <time dateTime={track.targetDate}>{formatTargetDate(track.targetDate)}</time></> : "Sin fecha"}</span>
-      <Button className="track-plan__edit" aria-label={`Editar prioridad y fecha de ${label}`} onClick={open}>Editar</Button>
+      <Button className="track-plan__edit" aria-label={`Editar ${rename ? "nombre, " : ""}prioridad y fecha de ${label}`} onClick={open}>Editar</Button>
       {plans.renderActions?.(track)}
     </div>;
   }
   const locked = busy || !!attempt.current;
   return <form className="track-plan track-plan--editing" aria-label={`Plan de ${label}`} onSubmit={(event) => void save(event)}>
+    {rename && <>
+      <label htmlFor={`${id}-name`}>Nombre</label>
+      <input id={`${id}-name`} className="track-plan__name" value={name} maxLength={64} required disabled={locked}
+        onChange={(event) => setName(event.target.value)} />
+    </>}
     <label htmlFor={`${id}-priority`}>Prioridad</label>
     <select id={`${id}-priority`} value={priority} disabled={locked}
       onChange={(event) => setPriority(Number(event.target.value) as Priority)}>

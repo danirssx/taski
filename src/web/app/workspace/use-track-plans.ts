@@ -3,7 +3,8 @@ import type { ReactNode } from "react";
 import type { TaskiClient, Track } from "../../../client/index.ts";
 
 /**
- * Track plans (priority and target date) for the configured areas. A failed read hides plans without blocking the list.
+ * Every track (configured areas and tracks created in Taski) with its plan and current label. A failed read hides plans
+ * without blocking the list; selectors then fall back to the configured areas.
  * `place` changes reload them with the summary, so an edit starts from the version another session may have saved.
  */
 export function useTrackPlans(client: TaskiClient, memberId: string | undefined, place = "") {

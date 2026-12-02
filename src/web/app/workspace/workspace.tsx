@@ -22,6 +22,7 @@ import { SummaryActions, SummaryView } from "../summary/summary-view.tsx";
 import { useSummary } from "../summary/use-summary.ts";
 import { SidebarTracks, TrackChips, TrackOverview } from "../summary/track-view.tsx";
 import { TrackMenu, useTrackActions } from "../summary/track-actions.tsx";
+import { NewTrack } from "../summary/new-track.tsx";
 import type { TrackNotice } from "../summary/track-actions.tsx";
 import { GoTo, GoToButton } from "./go-to.tsx";
 import { HorizonDocPage, HorizonList } from "../horizon/horizon.tsx";
@@ -78,16 +79,20 @@ export function Workspace({ client, access, member, theme, onTheme, onExpired, o
     onDeleted: (areaId) => afterTrackDeleted.current(areaId),
   });
   const allTracks = [...trackPlans.tracks.values()];
+  const trackIds = new Set(trackPlans.tracks.keys());
   const renderTrackActions = (areaId: string) => {
     const track = trackPlans.tracks.get(areaId);
     return track ? <TrackMenu track={track} tracks={allTracks} actions={trackActions} /> : null;
   };
   const plans = { ...trackPlans, client, onExpired, refresh: () => { trackPlans.refresh(); summary.refresh(); },
     renderActions: (track: { id: string }) => renderTrackActions(track.id), restore: trackActions.restore };
-  // Selectors offer active tracks; archived ones stay as labels (and as the current value of their tickets); deleted ones vanish.
+  // The track list (configured areas, renames and tracks created in Taski) comes from list_areas; the project only has
+  // configured areas, so it is the fallback until the list loads. Selectors offer active tracks; archived ones stay as
+  // labels (and as the current value of their tickets); deleted ones vanish.
   const plansLoaded = trackPlans.tracks.size > 0;
-  const areaOptions = (list.project?.areas ?? []).filter((area) => !plansLoaded || trackPlans.tracks.has(area.id))
-    .map((area) => ({ ...area, archived: trackPlans.tracks.get(area.id)?.state === "archived" }));
+  const areaOptions = plansLoaded
+    ? allTracks.map((track) => ({ id: track.id, label: track.label, archived: track.state === "archived" }))
+    : (list.project?.areas ?? []).map((area) => ({ ...area, archived: false }));
   const selectProject = list.project && { ...list.project, areas: areaOptions };
   const activeAreaOptions = areaOptions.filter((area) => !area.archived);
   route.setBase(placePath(place));
@@ -232,6 +237,12 @@ export function Workspace({ client, access, member, theme, onTheme, onExpired, o
     setDeletion(undefined);
     setNotice("");
   };
+  const trackCreated = (id: string, label: string) => {
+    trackPlans.refresh();
+    summary.refresh();
+    selectView("track", id);
+    setNotice(`Track «${label}» creado.`);
+  };
   afterTrackDeleted.current = (areaId) => { if (trackView && trackId === areaId) selectView("summary"); };
   openTrack.current = (id) => { if (!capture.busy && !capture.recording && !capture.attempt) selectView("track", id); };
   return <div className="app" data-detail={route.selected ? "open" : undefined}>
@@ -240,7 +251,8 @@ export function Workspace({ client, access, member, theme, onTheme, onExpired, o
       search={compact ? null : <GoToButton compact={false} onOpen={(trigger) => goTo.current?.open(trigger)} />}
       view={view} disabled={capture.busy || capture.recording || !!capture.attempt} onView={(next) => selectView(next, area)}
       tracks={!compact && <SidebarTracks tracks={tracks} active={trackView ? trackId : undefined}
-        disabled={capture.busy || capture.recording || !!capture.attempt} onOpen={(id) => selectView("track", id)} />} />
+        disabled={capture.busy || capture.recording || !!capture.attempt} onOpen={(id) => selectView("track", id)}
+        footer={<NewTrack client={client} taken={trackIds} className="sidebar-tracks__new" onCreated={trackCreated} onExpired={onExpired} />} />} />
     <div className="app-center">
       <header className="workspace-header">
         {!compact && <WorkspaceTopbar project={projectName} {...account} />}
@@ -271,13 +283,14 @@ export function Workspace({ client, access, member, theme, onTheme, onExpired, o
         </StatusMessage>}
         {summaryView && signOutError && <StatusMessage tone="error" title={signOutError} />}
         {trackView && currentTrack && <TrackOverview track={currentTrack} plans={plans} />}
-        {unknownTrack && <StatusMessage tone="error" title="Este track no está en la configuración de la instalación.">
+        {unknownTrack && <StatusMessage tone="error" title="Este track no existe o fue eliminado.">
           <Button variant="secondary" onClick={() => selectView("summary")}>Volver al resumen</Button>
         </StatusMessage>}
         {feedbackDone.error && <StatusMessage tone="error" title={feedbackDone.error}>
           <Button variant="secondary" onClick={() => { feedbackDone.clearError(); list.refresh(); }}>Actualizar lista</Button>
         </StatusMessage>}
-        {summaryView && <SummaryView model={summary} project={list.project} navigation={{
+        {summaryView && <SummaryView model={summary} project={selectProject} navigation={{
+          newTrack: <NewTrack client={client} taken={trackIds} onCreated={trackCreated} onExpired={onExpired} />,
           renderActions: renderTrackActions,
           onRestore: (areaId) => { const track = trackPlans.tracks.get(areaId); if (track) trackActions.restore(track); },
           onOpenTrack: (areaId) => selectView("track", areaId),
