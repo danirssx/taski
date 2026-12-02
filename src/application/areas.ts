@@ -96,11 +96,14 @@ export class AreaPlanService {
   }
 
   /**
-   * Change priority, target date and/or label. With expectedVersion 0, an ID that is not a track yet and a label,
-   * it creates the track. People and agents can do both; every change is audited.
+   * Change priority, target date and/or label. With `create: true`, expectedVersion 0, an ID that is not a track yet and a label,
+   * it creates the track; the explicit flag keeps a create from renaming an unedited configured area (also version 0).
+   * People and agents can do both; every change is audited.
    */
   async update(input: unknown, actorInput: Actor): Promise<AreaReceipt> {
-    const source = record(input, ["areaId", "expectedVersion", "idempotencyKey", "priority", "targetDate", "label"]);
+    const source = record(input, ["areaId", "expectedVersion", "idempotencyKey", "priority", "targetDate", "label", "create"]);
+    if ("create" in source && source.create !== true) throw new TaskiError("INVALID_INPUT", "create must be true when present");
+    const creating = source.create === true;
     const areaId = text(source.areaId, "areaId", 64);
     const expectedVersion = source.expectedVersion;
     if (typeof expectedVersion !== "number" || !Number.isSafeInteger(expectedVersion) || expectedVersion < 0) {
@@ -112,16 +115,17 @@ export class AreaPlanService {
     if ("label" in source) changes.label = trackLabel(source.label);
     const actor = trustedActor(this.context.members, actorInput);
     const idempotencyKey = text(source.idempotencyKey, "idempotencyKey", 128);
-    const args = { areaId, expectedVersion, idempotencyKey, ...changes };
+    if (creating && (expectedVersion !== 0 || changes.label === undefined)) {
+      throw new TaskiError("INVALID_INPUT", "To create a track send expectedVersion 0 and a label");
+    }
+    const args = { areaId, expectedVersion, idempotencyKey, ...changes, ...(creating ? { create: true } : {}) };
     const fingerprint = await this.runtime.hash(canonical({ operation, args, actorId: actor.memberId }));
     const cached = await this.repository.replay(actor.memberId, operation, idempotencyKey, fingerprint);
     if (cached) return cached;
     const stored = await this.repository.plans();
     const before = (await this.all(stored)).find((track) => track.areaId === areaId);
     const at = this.runtime.now();
-    const creating = expectedVersion === 0 && changes.label !== undefined;
-    if (!before || before.state === "deleted" || (creating && before.version !== 0)) {
-      if (!creating) throw new TaskiError("UNKNOWN_AREA", "Unknown track; to create it send expectedVersion 0 and a label");
+    if (creating) {
       if (before || stored.some((plan) => plan.areaId === areaId)) {
         throw new TaskiError("AREA_EXISTS", "This track ID is taken (also by deleted tracks); read list_areas to edit it or choose another ID");
       }
@@ -136,6 +140,7 @@ export class AreaPlanService {
       return this.repository.commit({ operation, idempotencyKey, fingerprint, actor, expectedVersion, at,
         changes: { created: true, ...delta }, plan });
     }
+    if (!before || before.state === "deleted") throw new TaskiError("UNKNOWN_AREA", "Unknown track; to create it send create true, expectedVersion 0 and a label");
     if (before.version !== expectedVersion) throw new TaskiError("VERSION_CONFLICT");
     const delta: Record<string, unknown> = {};
     for (const key of ["label", "priority", "targetDate"] as const) {

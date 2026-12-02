@@ -108,8 +108,8 @@ test("MCP get_summary returns the same recap and a compact text form", async () 
 });
 
 test("tracks created in Taski join the summary after configured areas on ties", async () => {
-  await call("areas/compras", "PATCH", { expectedVersion: 0, idempotencyKey: "create-compras", label: "Compras" });
-  await call("areas/agenda", "PATCH", { expectedVersion: 0, idempotencyKey: "create-agenda", label: "Agenda" });
+  await call("areas/compras", "PATCH", { create: true, expectedVersion: 0, idempotencyKey: "create-compras", label: "Compras" });
+  await call("areas/agenda", "PATCH", { create: true, expectedVersion: 0, idempotencyKey: "create-agenda", label: "Agenda" });
   await task("Comparar proveedores", "compras", "done");
   await task("Pedir presupuesto", "compras", "todo");
   const summary = await call("summary");

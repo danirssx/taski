@@ -37,11 +37,11 @@ test("client preserves unconfirmed writes and does not silently retry", async ()
 });
 
 test("client creates and renames a track, then lists it", async () => {
-  const created = await client.updateArea("viajes", { expectedVersion: 0, idempotencyKey: "sdk-track", label: "Viajes", priority: 3 });
+  const created = await client.updateArea("viajes", { create: true, expectedVersion: 0, idempotencyKey: "sdk-track", label: "Viajes", priority: 3 });
   assert.deepEqual(created, { areaId: "viajes", version: 1, changed: ["created", "label", "priority"] });
   await client.updateArea("viajes", { expectedVersion: 1, idempotencyKey: "sdk-track-rename", label: "Viajes de equipo" });
   const track = (await client.listAreas()).items.find((item) => item.id === "viajes");
   assert.deepEqual([track.label, track.priority, track.version], ["Viajes de equipo", 3, 2]);
-  await assert.rejects(client.updateArea("viajes", { expectedVersion: 0, idempotencyKey: "sdk-track-again", label: "Otra" }),
+  await assert.rejects(client.updateArea("viajes", { create: true, expectedVersion: 0, idempotencyKey: "sdk-track-again", label: "Otra" }),
     (e) => e instanceof TaskiClientError && e.status === 409 && e.code === "AREA_EXISTS");
 });

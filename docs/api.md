@@ -22,7 +22,7 @@ El [OpenAPI 3.1](api/openapi.json) se genera desde los catorce contratos compart
 | PATCH /api/v1/horizon/{id} | Editar título, estado, track o contenido con `expectedVersion` e `idempotencyKey`. |
 | DELETE /api/v1/horizon/{id} | Quitar un documento con sesión web. |
 | GET /api/v1/areas | Todos los tracks: áreas configuradas y tracks creados en Taski, con estado, prioridad, fecha límite y versión. |
-| PATCH /api/v1/areas/{areaId} | Cambiar nombre, prioridad y/o fecha límite con `expectedVersion` e `idempotencyKey`. Con `expectedVersion: 0`, un ID nuevo y `label`, crea el track. |
+| PATCH /api/v1/areas/{areaId} | Cambiar nombre, prioridad y/o fecha límite con `expectedVersion` e `idempotencyKey`. Con `create: true`, `expectedVersion: 0`, un ID nuevo y `label`, crea el track. |
 | POST /api/v1/areas/{areaId}/archive y /restore | Archivar o restaurar un track con sesión web. |
 | DELETE /api/v1/areas/{areaId} | Eliminar un track con sesión web, moviendo sus tickets a `moveTo`. |
 
@@ -91,17 +91,17 @@ El recibo devuelve `areaId`, la nueva versión y los campos cambiados. Una versi
 
 ### Crear y renombrar tracks
 
-Personas y agentes crean un track sin editar la configuración ni volver a desplegar. Envía `PATCH /api/v1/areas/{areaId}` con un ID nuevo, `expectedVersion: 0` y `label`. Ejemplo con datos ficticios:
+Personas y agentes crean un track sin editar la configuración ni volver a desplegar. Envía `PATCH /api/v1/areas/{areaId}` con un ID nuevo, `create: true`, `expectedVersion: 0` y `label`. Ejemplo con datos ficticios:
 
 ```json
-{"expectedVersion":0,"idempotencyKey":"crear-pagos-001","label":"Pagos","priority":1}
+{"create":true,"expectedVersion":0,"idempotencyKey":"crear-pagos-001","label":"Pagos","priority":1}
 ```
 
 El recibo es `{"areaId":"pagos","version":1,"changed":["created","label","priority"]}`. Reglas:
 
 - El ID sigue la regla de la configuración: empieza con una minúscula y usa hasta 48 minúsculas, dígitos, `_` o `-`. Un ID con otro formato devuelve `INVALID_INPUT`. El nombre tiene de 1 a 64 caracteres.
 - Prioridad (2 por omisión) y `targetDate` son opcionales.
-- Si el ID ya existe, devuelve `AREA_EXISTS` (409). Esto incluye los tracks eliminados, cuyo ID queda reservado para conservar el historial. Antes de crear, consulta `GET /api/v1/areas`. Un área configurada que nunca se editó tiene versión 0, así que `expectedVersion: 0` y `label` la renombran en lugar de crear otra.
+- Si el ID ya existe, devuelve `AREA_EXISTS` (409). Esto incluye los tracks eliminados, cuyo ID queda reservado para conservar el historial. También un área configurada, aunque nunca se haya editado. Sin `create: true`, un ID desconocido devuelve `UNKNOWN_AREA`: un `label` solo crea cuando se pide de forma explícita, y nunca renombra por accidente. Con `create: true`, `expectedVersion` debe ser 0 y `label` es obligatorio (`INVALID_INPUT`).
 - Se admiten hasta 50 tracks creados en Taski (`AREA_LIMIT`).
 - Reintentar con la misma clave devuelve el mismo recibo. Si dos peticiones crean el mismo ID a la vez, una recibe `AREA_EXISTS`.
 

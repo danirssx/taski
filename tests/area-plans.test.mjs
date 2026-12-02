@@ -158,7 +158,7 @@ test("deleting a track moves every ticket to another track with audit, and the t
 test("people and agents create tracks in Taski; they behave like configured areas", async () => {
   const login = await server.fetch("/api/v1/session", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code, memberId: "sam" }) });
   const person = { cookie: login.headers.get("set-cookie").split(";")[0], "content-type": "application/json" };
-  const create = { expectedVersion: 0, idempotencyKey: "create-pagos", label: "  Pagos  ", priority: 1 };
+  const create = { create: true, expectedVersion: 0, idempotencyKey: "create-pagos", label: "  Pagos  ", priority: 1 };
   const created = await send("areas/pagos", "PATCH", create);
   assert.equal(created.status, 200);
   const receipt = await created.json();
@@ -166,7 +166,7 @@ test("people and agents create tracks in Taski; they behave like configured area
   assert.deepEqual(await (await send("areas/pagos", "PATCH", create)).json(), receipt, "a retry returns the same receipt");
   const changedRetry = await send("areas/pagos", "PATCH", { ...create, label: "Cobros" });
   assert.equal((await changedRetry.json()).error.code, "IDEMPOTENCY_CONFLICT");
-  assert.equal((await send("areas/limpieza", "PATCH", { expectedVersion: 0, idempotencyKey: "create-limpieza", label: "Limpieza" }, person)).status, 200);
+  assert.equal((await send("areas/limpieza", "PATCH", { create: true, expectedVersion: 0, idempotencyKey: "create-limpieza", label: "Limpieza" }, person)).status, 200);
 
   // Configured areas first in configuration order, then created tracks in creation order.
   const list = (await (await send("areas")).json()).items;
@@ -179,12 +179,17 @@ test("people and agents create tracks in Taski; they behave like configured area
 
   // The ID is taken, also by a configured area already edited; invalid IDs and missing labels are explicit.
   const cases = [
-    ["areas/pagos", { expectedVersion: 0, idempotencyKey: "again-pagos", label: "Pagos 2" }, "AREA_EXISTS", 409],
-    ["areas/general", { expectedVersion: 0, idempotencyKey: "again-general", label: "General 2" }, "AREA_EXISTS", 409],
-    ["areas/Mal%20ID", { expectedVersion: 0, idempotencyKey: "bad-id", label: "Mal" }, "INVALID_INPUT", 400],
+    ["areas/pagos", { create: true, expectedVersion: 0, idempotencyKey: "again-pagos", label: "Pagos 2" }, "AREA_EXISTS", 409],
+    ["areas/general", { create: true, expectedVersion: 0, idempotencyKey: "again-general", label: "General 2" }, "AREA_EXISTS", 409],
+    ["areas/Mal%20ID", { create: true, expectedVersion: 0, idempotencyKey: "bad-id", label: "Mal" }, "INVALID_INPUT", 400],
     ["areas/compras", { expectedVersion: 0, idempotencyKey: "no-label", priority: 1 }, "UNKNOWN_AREA", 400],
-    ["areas/compras", { expectedVersion: 0, idempotencyKey: "long-label", label: "x".repeat(65) }, "INVALID_INPUT", 400],
+    ["areas/compras", { create: true, expectedVersion: 0, idempotencyKey: "long-label", label: "x".repeat(65) }, "INVALID_INPUT", 400],
     ["areas/compras", { expectedVersion: 1, idempotencyKey: "not-zero", label: "Compras" }, "UNKNOWN_AREA", 400],
+    // Without create: true a label never creates; with it, the version must be 0 and a label is required.
+    ["areas/compras", { expectedVersion: 0, idempotencyKey: "no-create", label: "Compras" }, "UNKNOWN_AREA", 400],
+    ["areas/compras", { create: true, expectedVersion: 1, idempotencyKey: "create-v1", label: "Compras" }, "INVALID_INPUT", 400],
+    ["areas/compras", { create: true, expectedVersion: 0, idempotencyKey: "create-no-label", priority: 1 }, "INVALID_INPUT", 400],
+    ["areas/compras", { create: false, expectedVersion: 0, idempotencyKey: "create-false", label: "Compras" }, "INVALID_INPUT", 400],
   ];
   for (const [path, body, codeName, status] of cases) {
     const response = await send(path, "PATCH", body);
@@ -228,14 +233,14 @@ test("people and agents create tracks in Taski; they behave like configured area
   assert.equal((await send("areas/pagos", "DELETE", { expectedVersion: 2, idempotencyKey: "delete-pagos-ok", moveTo: "general" }, person)).status, 200);
   assert.equal((await (await send(`tickets/${ticket.key}`)).json()).ticket.areaId, "general");
   assert.deepEqual((await (await send("areas")).json()).items.map((item) => [item.id, item.state]), [["general", "active"], ["limpieza", "archived"]]);
-  const reuse = await send("areas/pagos", "PATCH", { expectedVersion: 0, idempotencyKey: "recreate-pagos", label: "Pagos" });
+  const reuse = await send("areas/pagos", "PATCH", { create: true, expectedVersion: 0, idempotencyKey: "recreate-pagos", label: "Pagos" });
   assert.equal(reuse.status, 409); assert.equal((await reuse.json()).error.code, "AREA_EXISTS");
   assert.equal((await (await send("areas/pagos", "PATCH", { expectedVersion: 3, idempotencyKey: "edit-deleted", priority: 1 })).json()).error.code, "UNKNOWN_AREA");
   await assert.rejects(db.prepare("UPDATE area_plans SET label='', version=version+1 WHERE area_id='limpieza'").run(), /CHECK constraint failed/);
 });
 
 test("concurrent creations of one track confirm a single track", async () => {
-  const attempt = (n) => send("areas/compras", "PATCH", { expectedVersion: 0, idempotencyKey: `create-race-${n}`, label: `Compras ${n}` });
+  const attempt = (n) => send("areas/compras", "PATCH", { create: true, expectedVersion: 0, idempotencyKey: `create-race-${n}`, label: `Compras ${n}` });
   const responses = await Promise.all([attempt(1), attempt(2)]);
   assert.deepEqual(responses.map((r) => r.status).sort(), [200, 409]);
   const loser = responses.find((r) => r.status === 409);

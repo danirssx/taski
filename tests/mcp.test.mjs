@@ -161,7 +161,7 @@ test("MCP agents create and rename tracks with update_area, then file tickets in
   const tool = (await client.listTools()).tools.find((t) => t.name === "update_area");
   assert.match(tool.description, /expectedVersion 0 and label/);
   assert.equal(tool.inputSchema.properties.label.maxLength, 64);
-  const create = { areaId: "pagos", expectedVersion: 0, idempotencyKey: "mcp-create-pagos", label: "Pagos", targetDate: "2026-12-31" };
+  const create = { areaId: "pagos", create: true, expectedVersion: 0, idempotencyKey: "mcp-create-pagos", label: "Pagos", targetDate: "2026-12-31" };
   const receipt = payload(await client.callTool({ name: "update_area", arguments: create }));
   assert.deepEqual(receipt, { areaId: "pagos", version: 1, changed: ["created", "label", "targetDate"] });
   assert.deepEqual(payload(await client.callTool({ name: "update_area", arguments: create })), receipt);

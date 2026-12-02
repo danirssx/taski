@@ -1327,7 +1327,7 @@
       },
       "patch": {
         "operationId": "update_area",
-        "description": "Set a track's label, priority and/or targetDate (null clears it). Supply expectedVersion from list_areas; reuse idempotencyKey on retries. To create a track send a new lowercase areaId, expectedVersion 0 and label.",
+        "description": "Set a track's label, priority and/or targetDate (null clears it). Supply expectedVersion from list_areas; reuse idempotencyKey on retries. To create a track send create true, a new lowercase areaId, expectedVersion 0 and label.",
         "parameters": [
           {
             "name": "areaId",
@@ -1395,6 +1395,9 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 64
+                  },
+                  "create": {
+                    "const": true
                   }
                 },
                 "required": [
@@ -2979,6 +2982,9 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 64
+          },
+          "create": {
+            "const": true
           }
         },
         "required": [

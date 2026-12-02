@@ -18,12 +18,12 @@ export function trackSlug(name: string): string {
 }
 
 /**
- * "Nuevo track" button and form. The track is created with `updateArea` and `expectedVersion: 0`;
+ * "Nuevo track" button and form. The track is created with `updateArea`, `create: true` and `expectedVersion: 0`;
  * a retry after a lost response reuses the same idempotency key, so it never creates two tracks.
  */
 export function NewTrack({ client, taken, className = "", onCreated, onExpired }: {
   client: TaskiClient;
-  /** IDs of the tracks already listed. With expectedVersion 0, an unedited configured area would be renamed instead. */
+  /** IDs of the tracks already listed, checked before sending; the server still answers AREA_EXISTS for any taken ID. */
   taken: ReadonlySet<string>;
   className?: string; onCreated: (id: string, label: string) => void; onExpired: () => void;
 }) {
@@ -51,7 +51,7 @@ export function NewTrack({ client, taken, className = "", onCreated, onExpired }
     if (!idRule.test(trackId)) { setError("El ID empieza con una letra y usa minúsculas, números, - o _ (máximo 48)."); return; }
     if (taken.has(trackId)) { setError("Ya existe un track con ese ID. Elige otro."); return; }
     if (!attempt.current || attempt.current.id !== trackId || attempt.current.input.label !== label) {
-      attempt.current = { id: trackId, input: { expectedVersion: 0, idempotencyKey: mutationKey(), label } };
+      attempt.current = { id: trackId, input: { create: true, expectedVersion: 0, idempotencyKey: mutationKey(), label } };
     }
     setBusy(true); setError("");
     try {

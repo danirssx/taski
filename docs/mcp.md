@@ -83,7 +83,7 @@ Los esquemas de entrada/salida se publican en `tools/list`, desde el [contrato c
 | `list_horizon` | `status` y `areaId` opcionales. Documentos de [Horizonte](horizonte.md) con extracto, número de bloques y tareas hechas. |
 | `get_horizon` | `id`; devuelve el documento en Markdown, o en bloques con `format: "blocks"`. |
 | `save_horizon` | Sin `id` crea; con `id` y `expectedVersion` edita. Contenido en `markdown` o `blocks`; un `# Título` inicial fija el título. Ver [Horizonte en la API](api.md#horizonte). |
-| `update_area` | `areaId`, versión, clave y `priority`, `targetDate` (`YYYY-MM-DD` o `null`) y/o `label`. Con un `areaId` nuevo, `expectedVersion: 0` y `label`, crea el track; si el ID existe, `AREA_EXISTS`. Cambio auditado; recibo con `areaId`, versión y campos cambiados. Ver [crear y renombrar tracks](api.md#crear-y-renombrar-tracks). |
+| `update_area` | `areaId`, versión, clave y `priority`, `targetDate` (`YYYY-MM-DD` o `null`) y/o `label`. Con `create: true`, un `areaId` nuevo, `expectedVersion: 0` y `label`, crea el track; si el ID existe, `AREA_EXISTS`. Cambio auditado; recibo con `areaId`, versión y campos cambiados. Ver [crear y renombrar tracks](api.md#crear-y-renombrar-tracks). |
 
 Ejemplos de argumentos ficticios, para un ticket cuya versión actual sea 1:
 
@@ -104,7 +104,7 @@ Para un track sin plan (versión 0), prioridad alta y fecha límite:
 Para crear un track que no aparece en `list_areas`, con un ID en minúsculas:
 
 ```json
-{"areaId":"pagos","expectedVersion":0,"idempotencyKey":"crear-pagos-001","label":"Pagos"}
+{"areaId":"pagos","create":true,"expectedVersion":0,"idempotencyKey":"crear-pagos-001","label":"Pagos"}
 ```
 
 Un agente puede crear y renombrar tracks, con auditoría. Archivar, restaurar y eliminar siguen siendo acciones de una persona en la web.
@@ -133,11 +133,11 @@ Sin argumentos imprime una medición nueva. `--write` actualiza el [informe vers
 
 | Artefacto medido | Tokens proxy | Bytes UTF-8 | Presupuesto proxy |
 | --- | --- | --- | --- |
-| `tools/list` completo + instrucciones | 4470 | 17813 | 4500 |
+| `tools/list` completo + instrucciones | 4479 | 17850 | 4500 |
 | Resultado de listar 20 resúmenes | 808 | 2616 | 1600 |
 | Recibo de crear/asignar | 63 | 200 | 200 |
 
-El presupuesto del catálogo subió de 4000 a 4500 tokens al añadir Horizonte (tres herramientas). Sus esquemas de salida usan objetos anidados sueltos para no crecer más. Crear y renombrar tracks amplía `update_area` con `label` en lugar de añadir una herramienta: el catálogo pasó de 4423 a 4470 tokens, dentro del mismo presupuesto.
+El presupuesto del catálogo subió de 4000 a 4500 tokens al añadir Horizonte (tres herramientas). Sus esquemas de salida usan objetos anidados sueltos para no crecer más. Crear y renombrar tracks amplía `update_area` con `label` en lugar de añadir una herramienta: el catálogo pasó de 4423 a 4479 tokens, dentro del mismo presupuesto. Crear exige `create: true` para que un ID ya configurado nunca se renombre por accidente.
 
 Se usa JSON canónico con claves ordenadas y `tiktoken==0.14.0/o200k_base`, incluyendo los envelopes `content`/`structuredContent` del resultado SDK. Se excluyen IDs JSON-RPC y cabeceras HTTP. El catálogo es el recibido de `tools/list`, con anotaciones y esquemas de salida, no una proyección del contrato B0. El informe incluye tamaños por herramienta; eso no demuestra qué definiciones carga un host con descubrimiento diferido.
 

@@ -5,7 +5,7 @@ const member = { id: "sam", name: "Sam" };
 
 /**
  * Fake API where the project keeps the configured areas and `/areas` is the full track list:
- * PATCH with expectedVersion 0, a new ID and a label creates a track; a label on an existing track renames it.
+ * PATCH with create true, expectedVersion 0, a new ID and a label creates a track; a label on an existing track renames it.
  */
 async function fakeTaski(page) {
   const writes = [];
@@ -26,8 +26,8 @@ async function fakeTaski(page) {
       const body = req.postDataJSON(); writes.push({ path: url.pathname, body });
       const track = tracks.find((entry) => entry.id === match[1]);
       // "antiguo" stands for the ID of a deleted track: still taken.
-      if (match[1] === "antiguo" || (track && body.expectedVersion === 0 && track.version !== 0)) return reply({ error: { code: "AREA_EXISTS", message: "Taken" } }, 409);
-      if (!track && body.expectedVersion === 0 && body.label) {
+      if (body.create && (match[1] === "antiguo" || track)) return reply({ error: { code: "AREA_EXISTS", message: "Taken" } }, 409);
+      if (body.create && body.expectedVersion === 0 && body.label) {
         tracks.push({ id: match[1], label: body.label, state: "active", priority: 2, targetDate: null, version: 1, updatedBy: "sam", updatedAt: "2026-11-30T12:00:00Z" });
         return reply({ areaId: match[1], version: 1, changed: ["created", "label"] });
       }

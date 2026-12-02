@@ -186,7 +186,7 @@ test("query finds tickets by code or title across pages, ignoring ASCII case and
 
 test("a track created through the API appears in the areas list while the cached project stays valid", async () => {
   const project = await (await send("project")).json();
-  const created = await send("areas/compras", "PATCH", { expectedVersion: 0, idempotencyKey: "api-track", label: "Compras" });
+  const created = await send("areas/compras", "PATCH", { create: true, expectedVersion: 0, idempotencyKey: "api-track", label: "Compras" });
   assert.equal(created.status, 200);
   const cached = await (await send(`project?knownVersion=${project.configVersion}`)).json();
   assert.equal(cached.notModified, true, "tracks live in D1; the configuration version does not change");
