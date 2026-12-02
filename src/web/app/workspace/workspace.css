@@ -172,6 +172,8 @@
 .ticket-row__status .status-dot { width: 6px; height: 6px; flex: none; }
 .ticket-row__meta a { position: relative; z-index: 1; color: inherit; }
 .ticket-key { font-family: var(--mono); }
+.ticket-row__due { font-size: 10px; }
+.ticket-row__due[data-late] { color: var(--error); font-weight: 600; }
 .ticket-row__assignment { display: flex; gap: 10px; align-items: center; color: var(--muted); }
 .ticket-row__area { font-size: 9px; max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ticket-row__assignment .avatar { width: 21px; height: 21px; font-size: 8px; border: 1px solid var(--border); }

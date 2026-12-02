@@ -7,7 +7,7 @@ El [OpenAPI 3.1](api/openapi.json) se genera desde los catorce contratos compart
 | Método/ruta | Operación |
 | --- | --- |
 | GET /api/v1/project | Configuración, miembros/áreas/rótulos, configVersion y cursor actual. knownVersion coincidente omite project. Las áreas son solo las configuradas; la lista completa de tracks está en `/areas`. |
-| GET /api/v1/tickets | 20 resúmenes por defecto, máximo 50. Filtros status, open, query, assigneeId, areaId y type, orden opcional y cursor opaco. |
+| GET /api/v1/tickets | 20 resúmenes por defecto, máximo 50. Filtros status, open, query, assigneeId, areaId, type, dueFrom y dueTo, orden opcional y cursor opaco. |
 | POST /api/v1/tickets | Crear/asignar en una operación. Título + idempotencyKey obligatorios. |
 | GET /api/v1/tickets/{key} | summary/work/full; work incluye descripción íntegra y cinco comentarios recientes. |
 | PATCH /api/v1/tickets/{key} | expectedVersion + idempotencyKey y changes/descriptionPatch/comment, atómicos. |
@@ -15,7 +15,8 @@ El [OpenAPI 3.1](api/openapi.json) se genera desde los catorce contratos compart
 | POST /api/v1/tickets/{key}/comments | Añadir body con versión y clave de reintento. |
 | PUT /api/v1/tickets/{key}/pull-request | URL manual con versión y clave; no consulta GitHub. |
 | GET /api/v1/activity | Cambios desde cursor; filtro ticketKey opcional. |
-| GET /api/v1/summary | Resumen del proyecto por track, calculado en el servidor. `format=text` devuelve solo el texto con barras. |
+| GET /api/v1/summary | Resumen del proyecto por track, calculado en el servidor, con lo próximo y lo atrasado. `format=text` devuelve solo el texto con barras. |
+| GET /api/v1/calendar | Tickets con fecha de entrega y fechas meta de tracks de un rango de días, más los atrasados. ETag y 304. |
 | GET /api/v1/horizon | Documentos de Horizonte con extracto; filtros `status` y `areaId`. |
 | POST /api/v1/horizon | Crear un documento desde `markdown` o `blocks`. |
 | GET /api/v1/horizon/{id} | Documento en Markdown; `format=blocks` lo devuelve por bloques. |
@@ -28,7 +29,7 @@ El [OpenAPI 3.1](api/openapi.json) se genera desde los catorce contratos compart
 
 ## Respuestas adecuadas por defecto
 
-Las listas normales solo contienen key/title/status/assigneeId/highlighted/version. `view=work` añade areaId/type/prUrl/createdBy para una UI que necesite esos metadatos, sin descripción o discusión. `order=recent` ordena por fecha de creación descendente y, en caso de empate, por número descendente. Combinado con `view=work` también devuelve `createdAt`. El orden predeterminado es por número ascendente. La consulta SQL tampoco lee las descripciones completas al listar. `omitted` indica el contenido que requiere otra lectura.
+Las listas normales solo contienen key/title/status/assigneeId/highlighted/version, más `due` en los tickets que tienen [fecha de entrega](#fecha-de-entrega). `view=work` añade areaId/type/prUrl/createdBy para una UI que necesite esos metadatos, sin descripción o discusión. `order=recent` ordena por fecha de creación descendente y, en caso de empate, por número descendente. Combinado con `view=work` también devuelve `createdAt`. El orden predeterminado es por número ascendente. La consulta SQL tampoco lee las descripciones completas al listar. `omitted` indica el contenido que requiere otra lectura.
 
 El detalle `work` devuelve campos de trabajo, descripción completa y comentarios recientes. `full` añade ID y fechas; no significa conversación sin límite. `commentsLimit` admite 0–50 y nextCommentsCursor recupera páginas anteriores. No se corta texto silenciosamente. Descripciones largas tienen un coste real que no desaparece cambiando de herramienta.
 
@@ -40,7 +41,7 @@ Las mutaciones devuelven key/URL/versión/campos afectados y commentId opcional,
 
 Guarda configVersion y consulta el proyecto con knownVersion para no repetir miembros/rótulos. Su activityCursor es el punto inicial de seguimiento, no el principio de todo el historial.
 
-Una lista puede continuarse enviando solo cursor y limit. El cursor conserva filtros, vista y orden. assigneeId=~ significa sin asignar. `open=true` excluye los tickets terminados; por ejemplo, `type=feedback&open=true` lista el feedback pendiente. No admite `open=false` ni se combina con `status=done`. `query` busca un texto de 1–100 caracteres en el código o el título de todos los tickets, no solo en la página cargada; por ejemplo, `query=concilia` encuentra "Conciliar transferencias". Ignora mayúsculas en letras sin tilde y trata `%` y `_` como texto. Se combina con los demás filtros y el cursor lo conserva. Cambiar filtros u orden con un cursor o editar la lista entre páginas provoca INVALID_CURSOR. Reinicia la consulta en ese caso. Se usa una fila extra interna para saber si existe continuación.
+Una lista puede continuarse enviando solo cursor y limit. El cursor conserva filtros, vista y orden. assigneeId=~ significa sin asignar. `open=true` excluye los tickets terminados; por ejemplo, `type=feedback&open=true` lista el feedback pendiente. No admite `open=false` ni se combina con `status=done`. `query` busca un texto de 1–100 caracteres en el código o el título de todos los tickets, no solo en la página cargada; por ejemplo, `query=concilia` encuentra "Conciliar transferencias". Ignora mayúsculas en letras sin tilde y trata `%` y `_` como texto. Se combina con los demás filtros y el cursor lo conserva. `dueFrom` y `dueTo` (`YYYY-MM-DD`, ambos días incluidos) dejan solo los tickets con fecha de entrega en ese rango, y `order=due` los ordena por fecha y hora de entrega, de la más próxima a la más lejana; por ejemplo, `dueFrom=2026-11-30&dueTo=2026-12-06&order=due` lista la semana. Cambiar filtros u orden con un cursor o editar la lista entre páginas provoca INVALID_CURSOR. Reinicia la consulta en ese caso. Se usa una fila extra interna para saber si existe continuación.
 
 La actividad entrega eventos concretos, nextCursor y hasMore; consumir todas las páginas antes de avanzar el punto conocido. Puede acotarse a ticketKey. Los comentarios anteriores tienen un cursor ligado a ticket/versión; si se edita el ticket, se pide una lectura reciente de nuevo. Cursores malformados o futuros se rechazan. Un epoch incompatible produce CURSOR_EXPIRED con indicación de resincronizar configuración, listas y contenido necesario antes de continuar actividad. No hay TTL de actividad en esta versión; conservarlo todo evita descartar cambios silenciosamente.
 
@@ -59,6 +60,30 @@ Ejemplo de actualización (en un cliente que ya configuró su acceso):
 Un conflicto 409 exige releer/reconciliar; un reintento de transporte usa la misma clave y los mismos parámetros. No hacer reintentos ciegos con otra versión o clave. Las rutas no tienen CORS abierto; una UI futura usará el mismo origen o un proxy de desarrollo acotado.
 
 Para eliminar `DEMO-003`, envía `DELETE /api/v1/tickets/DEMO-003` desde una sesión web con el cuerpo `{"expectedVersion":2,"idempotencyKey":"borrar-demo-003-v2"}`. El recibo devuelve `changed: ["deleted"]`. El ticket desaparece de las listas y su detalle y adjuntos pasan a responder 404. La actividad general del proyecto conserva el historial y registra el borrado. Repite la misma petición si se pierde el recibo durante el envío.
+
+## Fecha de entrega
+
+`due` es opcional en tareas y feedback. Admite `YYYY-MM-DD` (todo el día) o `YYYY-MM-DDTHH:MM` (a una hora de 00:00 a 23:59), en la hora local de la instalación según su [`timezone`](configuration.md#campos-del-esquema-1). No es un instante UTC y no lleva zona ni segundos. Se envía al crear o en `changes` al editar; `null` la quita. Ejemplo con datos ficticios para entregar el viernes a las 10:00:
+
+```json
+{"expectedVersion":2,"idempotencyKey":"entrega-demo-007","changes":{"due":"2026-12-04T10:00"}}
+```
+
+Una fecha inexistente (como `2027-02-29`), una hora como `24:00` o un valor con zona (`2026-12-04T10:00Z`) devuelven `INVALID_INPUT`. El cambio queda en la actividad con el valor anterior y el nuevo. El detalle siempre incluye `due`; las listas lo incluyen solo en los tickets con fecha. Ver el [plan del calendario](calendario.md).
+
+## Calendario
+
+`GET /api/v1/calendar?from=2026-11-30&to=2026-12-06` devuelve en una sola lectura lo que vence en esos días (ambos incluidos, hasta 92):
+
+- `today` y `timezone`: el día de hoy en la instalación. Lo decide el servidor, no el navegador.
+- `tracks`: los tracks visibles con su `tone` (0–7, según el orden de los tracks), estado y fecha meta.
+- `items`: ordenados por día; dentro de cada día, primero las fechas meta (`kind: "track"`), después los tickets de todo el día y después los que tienen hora. Cada ticket (`kind: "ticket"`) trae `key`, `title`, `status`, `type`, `areaId`, `assigneeId`, `due`, `date`, `time` y `version`. Incluye los terminados.
+- `overdue`: tickets sin terminar cuyo día ya pasó, aunque estén fuera del rango, del más antiguo al más reciente (hasta 50).
+- `truncated`: `true` si el rango tenía más de 500 tickets o había más de 50 atrasados.
+
+`areaId` limita la respuesta a un track. Los tracks archivados y sus tickets solo aparecen con `includeArchived=true`; los eliminados nunca aparecen. Un rango invertido o mayor de 92 días devuelve `INVALID_INPUT` y un track desconocido, `UNKNOWN_AREA`.
+
+La respuesta lleva un `ETag`. Envíalo en `If-None-Match` y el servidor responde `304 Not Modified`, sin cuerpo, mientras no cambien los tickets, los tracks, la configuración, el día de hoy ni los parámetros. Los agentes leen lo mismo con `list_tickets` (`dueFrom`, `dueTo`, `order=due`) y `list_areas`.
 
 
 ## Imágenes adjuntas
@@ -133,6 +158,8 @@ Si el track viene de la configuración, el área sigue en ella; para retirarla t
 - `totals`: suma de todos los tracks.
 - `feedbackOpen`: feedback que no está terminado.
 - `closedLast7Days`: tareas que pasaron a `done` en los últimos siete días y siguen terminadas, con las cinco más recientes.
+- `upcoming`: tickets sin terminar de los tracks activos con [fecha de entrega](#fecha-de-entrega) entre hoy y los próximos 13 días, del más próximo al más lejano, hasta diez. Cada uno trae `key`, `title`, `areaId`, `status` y `due`.
+- `overdue`: tickets sin terminar de los tracks activos cuyo día ya pasó, del más antiguo al más reciente, hasta diez.
 - `today` y `timezone`: la fecha usada para los cálculos, según la [zona horaria de la instalación](configuration.md#campos-del-esquema-1).
 
 `GET /api/v1/summary?format=text` devuelve solo `today` y `text`, en el estilo de los mensajes de Telegram del equipo:

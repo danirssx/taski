@@ -62,7 +62,7 @@
     "/api/v1/tickets": {
       "get": {
         "operationId": "list_tickets",
-        "description": "List compact summaries. Cursor retains filters. open=true excludes done; query matches code or title. Use work view for UI metadata; fetch detail separately.",
+        "description": "List compact summaries. Cursor retains filters. open=true excludes done; query matches code or title. dueFrom/dueTo (inclusive days) list the calendar; order=due sorts by due. Use work view for UI metadata; fetch detail separately.",
         "parameters": [
           {
             "name": "cursor",
@@ -147,11 +147,32 @@
             }
           },
           {
+            "name": "dueFrom",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            }
+          },
+          {
+            "name": "dueTo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            }
+          },
+          {
             "name": "order",
             "in": "query",
             "required": false,
             "schema": {
-              "const": "recent"
+              "enum": [
+                "recent",
+                "due"
+              ]
             }
           },
           {
@@ -265,6 +286,13 @@
                       "string",
                       "null"
                     ]
+                  },
+                  "due": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "YYYY-MM-DD (all day) or YYYY-MM-DDTHH:MM, installation local time (timezone), not UTC; null clears"
                   },
                   "idempotencyKey": {
                     "type": "string",
@@ -450,6 +478,13 @@
                           "string",
                           "null"
                         ]
+                      },
+                      "due": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "YYYY-MM-DD (all day) or YYYY-MM-DDTHH:MM, installation local time (timezone), not UTC; null clears"
                       }
                     },
                     "required": [],
@@ -1431,7 +1466,7 @@
     "/api/v1/summary": {
       "get": {
         "operationId": "get_summary",
-        "description": "Project recap in one call: per track (tasks only) progress, health late|risk|ok|none, days left and next step; totals, open feedback, tasks closed in 7 days. format=text returns only progress-bar text for chat.",
+        "description": "Project recap in one call: per track (tasks only) progress, health late|risk|ok|none, days left and next step; totals, open feedback, tasks closed in 7 days, upcoming (due within 14 days) and overdue open tickets. format=text returns only progress-bar text for chat.",
         "parameters": [
           {
             "name": "format",
@@ -1449,6 +1484,71 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/get_summaryOutput"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Typed error; inspect error.code. 401/403 access, 409 conflict, 429 rate limit, 503 configuration, 500 unconfirmed internal failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/calendar": {
+      "get": {
+        "operationId": "get_calendar",
+        "description": "Tickets with due and track target dates between from and to (inclusive local days, at most 92), plus unfinished tickets due before today. Archived tracks appear only with includeArchived=true. Send If-None-Match with the last ETag to receive 304.",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            }
+          },
+          {
+            "name": "areaId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "includeArchived",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Confirmed result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/get_calendarOutput"
                 }
               }
             }
@@ -2049,8 +2149,19 @@
               "feedback"
             ]
           },
+          "dueFrom": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "dueTo": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
           "order": {
-            "const": "recent"
+            "enum": [
+              "recent",
+              "due"
+            ]
           },
           "view": {
             "enum": [
@@ -2099,6 +2210,10 @@
                 "version": {
                   "type": "integer",
                   "minimum": 1
+                },
+                "due": {
+                  "type": "string",
+                  "minLength": 1
                 },
                 "areaId": {
                   "type": "string",
@@ -2226,6 +2341,12 @@
               "version": {
                 "type": "integer",
                 "minimum": 1
+              },
+              "due": {
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "areaId": {
                 "type": "string",
@@ -2423,6 +2544,13 @@
               "null"
             ]
           },
+          "due": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "YYYY-MM-DD (all day) or YYYY-MM-DDTHH:MM, installation local time (timezone), not UTC; null clears"
+          },
           "idempotencyKey": {
             "type": "string",
             "minLength": 1,
@@ -2531,6 +2659,13 @@
                   "string",
                   "null"
                 ]
+              },
+              "due": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "YYYY-MM-DD (all day) or YYYY-MM-DDTHH:MM, installation local time (timezone), not UTC; null clears"
               }
             },
             "required": [],
@@ -3083,6 +3218,18 @@
             "items": {
               "type": "object"
             }
+          },
+          "upcoming": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "overdue": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
           }
         },
         "required": [
@@ -3476,6 +3623,307 @@
           "areaId",
           "version",
           "changed"
+        ],
+        "additionalProperties": false
+      },
+      "get_calendarInput": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "to": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "areaId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "includeArchived": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ],
+        "additionalProperties": false
+      },
+      "get_calendarOutput": {
+        "type": "object",
+        "properties": {
+          "today": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "timezone": {
+            "type": "string",
+            "minLength": 1
+          },
+          "from": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "to": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "tracks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "state": {
+                  "enum": [
+                    "active",
+                    "archived"
+                  ]
+                },
+                "tone": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 7
+                },
+                "targetDate": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                },
+                "version": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "id",
+                "label",
+                "state",
+                "tone",
+                "targetDate",
+                "version"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "const": "ticket"
+                    },
+                    "key": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "status": {
+                      "enum": [
+                        "todo",
+                        "in_progress",
+                        "in_review",
+                        "done"
+                      ]
+                    },
+                    "type": {
+                      "enum": [
+                        "task",
+                        "feedback"
+                      ]
+                    },
+                    "areaId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "assigneeId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "highlighted": {
+                      "type": "boolean"
+                    },
+                    "due": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "date": {
+                      "type": "string",
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                    },
+                    "time": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "key",
+                    "title",
+                    "status",
+                    "type",
+                    "areaId",
+                    "assigneeId",
+                    "highlighted",
+                    "due",
+                    "date",
+                    "time",
+                    "version"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "const": "track"
+                    },
+                    "areaId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "label": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "date": {
+                      "type": "string",
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "areaId",
+                    "label",
+                    "date",
+                    "version"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "overdue": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "ticket"
+                },
+                "key": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "status": {
+                  "enum": [
+                    "todo",
+                    "in_progress",
+                    "in_review",
+                    "done"
+                  ]
+                },
+                "type": {
+                  "enum": [
+                    "task",
+                    "feedback"
+                  ]
+                },
+                "areaId": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "assigneeId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "highlighted": {
+                  "type": "boolean"
+                },
+                "due": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "date": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                },
+                "time": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "version": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "required": [
+                "kind",
+                "key",
+                "title",
+                "status",
+                "type",
+                "areaId",
+                "assigneeId",
+                "highlighted",
+                "due",
+                "date",
+                "time",
+                "version"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "today",
+          "timezone",
+          "from",
+          "to",
+          "tracks",
+          "items",
+          "overdue",
+          "truncated"
         ],
         "additionalProperties": false
       },

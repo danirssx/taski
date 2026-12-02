@@ -12,20 +12,20 @@
   "fixtures": "20 create-and-assign calls; fixed epoch in isolated D1 only; no production data",
   "measured": {
     "catalog_with_instructions": {
-      "tokensProxy": 4479,
-      "utf8Bytes": 17850
+      "tokensProxy": 4697,
+      "utf8Bytes": 18585
     },
     "list_20": {
       "tokensProxy": 808,
       "utf8Bytes": 2616
     },
     "create_receipt": {
-      "tokensProxy": 63,
-      "utf8Bytes": 200
+      "tokensProxy": 65,
+      "utf8Bytes": 206
     }
   },
   "budgets": {
-    "catalog_with_instructions": 4500,
+    "catalog_with_instructions": 4800,
     "list_20": 1600,
     "create_receipt": 200
   },
@@ -35,20 +35,20 @@
       "utf8Bytes": 2080
     },
     "list_tickets": {
-      "tokensProxy": 444,
-      "utf8Bytes": 1748
+      "tokensProxy": 532,
+      "utf8Bytes": 1991
     },
     "get_ticket": {
-      "tokensProxy": 591,
-      "utf8Bytes": 2320
+      "tokensProxy": 600,
+      "utf8Bytes": 2353
     },
     "create_ticket": {
-      "tokensProxy": 293,
-      "utf8Bytes": 1126
+      "tokensProxy": 332,
+      "utf8Bytes": 1274
     },
     "update_ticket": {
-      "tokensProxy": 435,
-      "utf8Bytes": 1739
+      "tokensProxy": 474,
+      "utf8Bytes": 1887
     },
     "add_comment": {
       "tokensProxy": 235,
@@ -71,8 +71,8 @@
       "utf8Bytes": 1196
     },
     "get_summary": {
-      "tokensProxy": 225,
-      "utf8Bytes": 904
+      "tokensProxy": 268,
+      "utf8Bytes": 1067
     },
     "list_horizon": {
       "tokensProxy": 131,

@@ -18,6 +18,14 @@ Métodos: getProject, listTickets, getTicket, createTicket, updateTicket, addCom
 
 `listHorizon`, `getHorizon` (bloques), `getHorizonMarkdown`, `createHorizon`, `updateHorizon` y `deleteHorizon` trabajan con [Horizonte](api.md#horizonte). `client.getSummary()` devuelve el [resumen del proyecto](api.md#resumen-del-proyecto) y `client.getSummaryText()` su texto con barras. `client.listAreas()` devuelve todos los [tracks](api.md#tracks-prioridad-y-fecha) y `client.updateArea(areaId, { expectedVersion, idempotencyKey, priority, targetDate, label })` cambia su plan o su nombre. Con un ID nuevo, `create: true`, `expectedVersion: 0` y `label`, [crea el track](api.md#crear-y-renombrar-tracks), por ejemplo `client.updateArea("pagos", { create: true, expectedVersion: 0, idempotencyKey: "crear-pagos-001", label: "Pagos" })`.
 
+`createTicket` y `updateTicket` aceptan `due` ([fecha de entrega](api.md#fecha-de-entrega)) y `listTickets({ dueFrom, dueTo, order: "due" })` lista un rango de días. `client.getCalendar({ from, to }, etag)` lee el [calendario](api.md#calendario): devuelve `{ notModified: false, etag, calendar }` o, si envías el último `etag` y nada cambió, `{ notModified: true, etag }` sin volver a descargarlo.
+
+```ts
+const week = await client.getCalendar({ from: "2026-11-30", to: "2026-12-06" });
+const again = await client.getCalendar({ from: "2026-11-30", to: "2026-12-06" }, week.etag ?? undefined);
+if (!again.notModified) console.log(again.calendar.items.length);
+```
+
 Desde una sesión web, `client.deleteTicket(key, { expectedVersion, idempotencyKey })` quita una tarea o feedback de las vistas activas y devuelve su recibo.
 
 Para [imágenes adjuntas](attachments.md), usa `listAttachments`, `uploadAttachment`, `attachmentUrl` y `removeAttachment`. El cuerpo de `uploadAttachment` es un `Uint8Array`. Si inyectas un transporte `fetch`, proporciona también `fetchBytes` para las subidas y transmite los bytes directamente. El transporte nativo admite ambos formatos.

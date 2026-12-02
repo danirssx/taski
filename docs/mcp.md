@@ -71,15 +71,15 @@ Los esquemas de entrada/salida se publican en `tools/list`, desde el [contrato c
 | Herramienta | Entrada y resultado |
 | --- | --- |
 | `get_project` | `knownVersion` opcional; configuración y cursor actual. Si coincide, omite `project` con `notModified: true`. Sus áreas son solo las configuradas; los tracks salen de `list_areas`. |
-| `list_tickets` | Filtros, `limit` y cursor. 20 resúmenes por defecto, máximo 50. Usa `order: "recent"` para ordenar por fecha de creación y `query` para buscar por código o título en todo el proyecto. `view: "work"` añade metadatos de UI y, con ese orden, la fecha de creación. |
+| `list_tickets` | Filtros, `limit` y cursor. 20 resúmenes por defecto, máximo 50. Usa `order: "recent"` para ordenar por fecha de creación y `query` para buscar por código o título en todo el proyecto. `dueFrom` y `dueTo` (`YYYY-MM-DD`, días incluidos) leen el calendario y `order: "due"` lo ordena por fecha de entrega. `view: "work"` añade metadatos de UI y, con el orden `recent`, la fecha de creación. |
 | `get_ticket` | `key`; `view: "work"` incluye descripción completa y cinco comentarios recientes. `full` añade identidad/fechas; los comentarios anteriores se paginan. |
-| `create_ticket` | `title`, `idempotencyKey` y campos opcionales; permite crear y asignar juntos. Devuelve recibo. |
-| `update_ticket` | `key`, versión, clave y `changes`, `descriptionPatch` y/o `comment`; escritura atómica y recibo. |
+| `create_ticket` | `title`, `idempotencyKey` y campos opcionales; permite crear y asignar juntos, y fijar la fecha de entrega `due`. Devuelve recibo. |
+| `update_ticket` | `key`, versión, clave y `changes`, `descriptionPatch` y/o `comment`; escritura atómica y recibo. `changes.due` reprograma y `null` quita la fecha. |
 | `add_comment` | `key`, versión, clave y `body`; recibo con `commentId`. |
 | `list_activity` | Cursor, límite y `ticketKey` opcional; cambios concretos, `nextCursor` y `hasMore`. |
 | `link_pull_request` | `key`, versión, clave y `url`; referencia manual auditada. Para retirar o combinar con estado usa `update_ticket` con `changes.prUrl`. Ver [regla compartida](api.md#referencia-manual-a-un-pr). |
 | `list_areas` | Sin argumentos. La lista completa de tracks: áreas configuradas y tracks creados en Taski, con nombre actual, `state` (`active` o `archived`), prioridad 1–3, `targetDate` y versión. Un área configurada sin plan devuelve prioridad 2, sin fecha y versión 0. |
-| `get_summary` | `format` opcional. Recap por track con progreso, estado, días restantes y siguiente paso; totales, feedback abierto y tareas cerradas en siete días. `format: "text"` devuelve solo el texto con barras. Ver [resumen en la API](api.md#resumen-del-proyecto). |
+| `get_summary` | `format` opcional. Recap por track con progreso, estado, días restantes y siguiente paso; totales, feedback abierto, tareas cerradas en siete días y tickets sin terminar próximos (`upcoming`, 14 días) y atrasados (`overdue`). `format: "text"` devuelve solo el texto con barras. Ver [resumen en la API](api.md#resumen-del-proyecto). |
 | `list_horizon` | `status` y `areaId` opcionales. Documentos de [Horizonte](horizonte.md) con extracto, número de bloques y tareas hechas. |
 | `get_horizon` | `id`; devuelve el documento en Markdown, o en bloques con `format: "blocks"`. |
 | `save_horizon` | Sin `id` crea; con `id` y `expectedVersion` edita. Contenido en `markdown` o `blocks`; un `# Título` inicial fija el título. Ver [Horizonte en la API](api.md#horizonte). |
@@ -109,6 +109,14 @@ Para crear un track que no aparece en `list_areas`, con un ID en minúsculas:
 
 Un agente puede crear y renombrar tracks, con auditoría. Archivar, restaurar y eliminar siguen siendo acciones de una persona en la web.
 
+Calendario: `due` es `YYYY-MM-DD` (todo el día) o `YYYY-MM-DDTHH:MM` en la hora local de la instalación (`timezone`), no UTC. Para leer la semana, `list_tickets` con:
+
+```json
+{"dueFrom":"2026-11-30","dueTo":"2026-12-06","order":"due"}
+```
+
+Para mover una tarea al viernes a las 10:00, `update_ticket` con `{"key":"DEMO-012","expectedVersion":3,"idempotencyKey":"mover-demo-012","changes":{"due":"2026-12-04T10:00"}}`; con `"due":null` sale del calendario. Ver el [plan del calendario](calendario.md#agentes-y-mcp).
+
 Consulta en la [API](api.md) las vistas, cursores, campos omitidos y recuperación incremental compartidos. Los límites de texto y las [reglas del núcleo](ticket-rules.md) también se aplican aquí. El cuerpo MCP admite hasta 1 MiB; no se trunca contenido para reducir su coste.
 
 ## Resultados y errores
@@ -133,11 +141,11 @@ Sin argumentos imprime una medición nueva. `--write` actualiza el [informe vers
 
 | Artefacto medido | Tokens proxy | Bytes UTF-8 | Presupuesto proxy |
 | --- | --- | --- | --- |
-| `tools/list` completo + instrucciones | 4479 | 17850 | 4500 |
+| `tools/list` completo + instrucciones | 4697 | 18585 | 4800 |
 | Resultado de listar 20 resúmenes | 808 | 2616 | 1600 |
-| Recibo de crear/asignar | 63 | 200 | 200 |
+| Recibo de crear/asignar | 65 | 206 | 200 |
 
-El presupuesto del catálogo subió de 4000 a 4500 tokens al añadir Horizonte (tres herramientas). Sus esquemas de salida usan objetos anidados sueltos para no crecer más. Crear y renombrar tracks amplía `update_area` con `label` en lugar de añadir una herramienta: el catálogo pasó de 4423 a 4479 tokens, dentro del mismo presupuesto. Crear exige `create: true` para que un ID ya configurado nunca se renombre por accidente.
+El presupuesto del catálogo subió de 4000 a 4500 tokens al añadir Horizonte (tres herramientas). Sus esquemas de salida usan objetos anidados sueltos para no crecer más. Crear y renombrar tracks amplía `update_area` con `label` y `create: true` en lugar de añadir una herramienta. Subió de 4500 a 4800 con el [calendario](calendario.md): `due` en `create_ticket` y `update_ticket` lleva una descripción del formato para que los agentes no envíen UTC, y `list_tickets` y `get_summary` ganan `dueFrom`, `dueTo`, `order: "due"`, `upcoming` y `overdue`. No se añadió ninguna herramienta.
 
 Se usa JSON canónico con claves ordenadas y `tiktoken==0.14.0/o200k_base`, incluyendo los envelopes `content`/`structuredContent` del resultado SDK. Se excluyen IDs JSON-RPC y cabeceras HTTP. El catálogo es el recibido de `tools/list`, con anotaciones y esquemas de salida, no una proyección del contrato B0. El informe incluye tamaños por herramienta; eso no demuestra qué definiciones carga un host con descubrimiento diferido.
 

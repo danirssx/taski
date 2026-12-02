@@ -317,7 +317,7 @@ export function Workspace({ client, access, member, theme, onTheme, onExpired, o
         }} />}
         <TicketList key={`${view}:${activeArea}`} rows={list.rows} feedback={feedback} project={selectProject} selected={route.selected}
           onToggleDone={feedback ? (row) => void feedbackDone.toggle(row) : undefined} pendingDone={feedbackDone.pending}
-          plans={feedback || trackView ? undefined : plans} hideArea={trackView}
+          plans={feedback || trackView ? undefined : plans} hideArea={trackView} today={summary.summary?.today}
           search={feedback || trackView ? "" : search} presentation={trackView ? "list" : presentation}
           grouping={trackView ? "status" : grouping} onOpen={(key) => {
             setDeletion(undefined);

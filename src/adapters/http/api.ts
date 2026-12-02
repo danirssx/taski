@@ -5,6 +5,8 @@ import { TicketService } from "../../application/tickets.ts";
 import { AreaPlanService } from "../../application/areas.ts";
 import { SummaryService } from "../../application/summary.ts";
 import { HorizonService } from "../../application/horizon.ts";
+import { CalendarService } from "../../application/calendar.ts";
+import { D1CalendarRepository } from "../storage/d1-calendar.ts";
 import { D1HorizonRepository } from "../storage/d1-horizon.ts";
 import { D1SummaryRepository } from "../storage/d1-summary.ts";
 import { D1AreaPlanRepository } from "../storage/d1-area-plans.ts";
@@ -29,7 +31,8 @@ export async function api(request: Request, env: AccessEnvironment & { ATTACHMEN
       return await attachments(request, new D1Attachments(env.DB), env.ATTACHMENTS, ticket, parts[5], actor);
     }
     const horizon = new HorizonService(new D1HorizonRepository(env.DB), config, runtime, () => areas.states());
-    const operations = new Operations(tickets, config, areas, new SummaryService(new D1SummaryRepository(env.DB), areas, config, runtime), horizon);
+    const calendar = new CalendarService(new D1CalendarRepository(env.DB), areas, config, runtime);
+    const operations = new Operations(tickets, config, areas, new SummaryService(new D1SummaryRepository(env.DB), areas, config, runtime, calendar), horizon);
     const query: Record<string, unknown> = {};
     for (const [key, value] of url.searchParams) {
       if (key in query) throw new TaskiError("INVALID_INPUT", "Repeated query parameter");
@@ -37,6 +40,10 @@ export async function api(request: Request, env: AccessEnvironment & { ATTACHMEN
         : key === "open" && value === "true" ? true : value;
     }
     let operation: OperationName | undefined, input: unknown = query, allow = "GET";
+    if (parts.length === 3 && parts[2] === "calendar") {
+      if (request.method !== "GET") return new Response(null, { status: 405, headers: { allow } });
+      return await calendarResponse(request, calendar, query, () => tickets.repository.initialize(config.project));
+    }
     if (parts.length === 3 && parts[2] === "project") operation = request.method === "GET" ? "get_project" : undefined;
     else if (parts.length === 3 && parts[2] === "activity") operation = request.method === "GET" ? "list_activity" : undefined;
     else if (parts.length === 3 && parts[2] === "summary") operation = request.method === "GET" ? "get_summary" : undefined;
@@ -97,4 +104,15 @@ export async function api(request: Request, env: AccessEnvironment & { ATTACHMEN
     const result = await operations.execute(operation, input, actor);
     return Response.json(result, { status: operation === "create_ticket" ? 201 : 200, headers: { "cache-control": "no-store" } });
   } catch (error) { return errorResponse(error); }
+}
+
+/** The calendar answers 304 while nothing it shows has changed: tickets, tracks, configuration, today and the query. */
+async function calendarResponse(request: Request, calendar: CalendarService, input: unknown, initialize: () => Promise<void>): Promise<Response> {
+  const query = calendar.query(input);
+  await initialize();
+  const etag = `"${(await runtime.hash(await calendar.revision(query))).slice(0, 32)}"`;
+  const headers = { etag, "cache-control": "no-store" };
+  const known = (request.headers.get("if-none-match") ?? "").split(",").map((value) => value.trim().replace(/^W\//, ""));
+  if (known.includes(etag)) return new Response(null, { status: 304, headers });
+  return Response.json(await calendar.calendar(query), { headers });
 }

@@ -45,3 +45,20 @@ test("client creates and renames a track, then lists it", async () => {
   await assert.rejects(client.updateArea("viajes", { create: true, expectedVersion: 0, idempotencyKey: "sdk-track-again", label: "Otra" }),
     (e) => e instanceof TaskiClientError && e.status === 409 && e.code === "AREA_EXISTS");
 });
+
+test("client reads the calendar and revalidates it with the last ETag", async () => {
+  const created = await client.createTicket({ title: "Entrega con fecha", due: "2026-12-04T10:00", idempotencyKey: "sdk-due" });
+  const first = await client.getCalendar({ from: "2026-11-30", to: "2026-12-06" });
+  assert.equal(first.notModified, false);
+  assert.match(first.etag, /^"[0-9a-f]{32}"$/);
+  assert.deepEqual(first.calendar.items.map((item) => [item.key, item.date, item.time]), [[created.key, "2026-12-04", "10:00"]]);
+  const again = await client.getCalendar({ from: "2026-11-30", to: "2026-12-06" }, first.etag);
+  assert.deepEqual(again, { notModified: true, etag: first.etag });
+  await client.updateTicket(created.key, { expectedVersion: 1, idempotencyKey: "sdk-due-move", changes: { due: "2026-12-05T10:00" } });
+  const changed = await client.getCalendar({ from: "2026-11-30", to: "2026-12-06" }, first.etag);
+  assert.equal(changed.notModified, false);
+  assert.equal(changed.calendar.items[0].date, "2026-12-05");
+  const dated = await client.listTickets({ dueFrom: "2026-12-05", dueTo: "2026-12-05", order: "due" });
+  assert.deepEqual(dated.items.map((item) => item.due), ["2026-12-05T10:00"]);
+  await assert.rejects(client.getCalendar({ from: "2026-12-06", to: "2026-11-30" }), (e) => e instanceof TaskiClientError && e.code === "INVALID_INPUT");
+});

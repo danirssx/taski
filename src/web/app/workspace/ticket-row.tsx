@@ -1,6 +1,7 @@
 import type { ProjectResult, WorkSummary } from "../../../client/index.ts";
 import { Avatar, Button } from "../../components.tsx";
 import { WorkspaceIcon } from "../shared/marks.tsx";
+import { formatDue } from "../shared/due.ts";
 
 const creationDate = new Intl.DateTimeFormat("es", { dateStyle: "medium" });
 
@@ -14,13 +15,16 @@ export interface TicketRowContext {
   pendingDone?: ReadonlySet<string> | undefined;
   /** Inside a track every row shares the area, so it is not repeated. */
   hideArea?: boolean | undefined;
+  /** The installation's today (`YYYY-MM-DD`), to mark unfinished work whose day passed. */
+  today?: string | undefined;
 }
 
 export function TicketRow({ row, context, showArea, statusLabel }: {
   row: WorkSummary; context: TicketRowContext; showArea: boolean; statusLabel?: string | undefined;
 }) {
-  const { feedback, project, selected, onOpen, onToggleDone, pendingDone } = context;
+  const { feedback, project, selected, onOpen, onToggleDone, pendingDone, today } = context;
   const done = row.status === "done";
+  const late = !!row.due && !done && !!today && row.due.slice(0, 10) < today;
   const saving = pendingDone?.has(row.key) ?? false;
   const author = project?.members.find((member) => member.id === row.createdBy)?.name ?? row.createdBy;
   const assignee = project?.members.find((member) => member.id === row.assigneeId)?.name ?? row.assigneeId;
@@ -44,6 +48,9 @@ export function TicketRow({ row, context, showArea, statusLabel }: {
           {row.prUrl && <a href={row.prUrl} target="_blank" rel="noreferrer" aria-label={`Abrir PR de ${row.key}`}>{prNumber ? `PR #${prNumber}` : "PR"}</a>}
           {author && <span>{author}</span>}
         </>}
+        {row.due && <span className="ticket-row__due" data-late={late || undefined}>
+          {late ? "venció" : "vence"} <time dateTime={row.due}>{formatDue(row.due)}</time>
+        </span>}
         {statusLabel && <span className="ticket-row__status">
           <span className={`status-dot status-dot--${row.status}`} aria-hidden="true" />{statusLabel}
         </span>}

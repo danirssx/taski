@@ -1,4 +1,5 @@
-import { TaskiError, canonical, integer, record, statuses, text } from "../domain/ticket.ts";
+import { TaskiError, canonical, due, integer, record, statuses, text } from "../domain/ticket.ts";
+import { addDays, calendarDate } from "../domain/calendar.ts";
 import type { Activity, Actor, Comment, Receipt, Ticket, TicketChanges, TicketDraft, TicketSummary } from "../domain/ticket.ts";
 import { trustedActor } from "./actor.ts";
 
@@ -11,12 +12,16 @@ export interface ProjectContext {
 }
 export interface Runtime { id(): string; now(): string; hash(value: string): Promise<string> }
 export interface ListQuery {
-  limit: number; afterNumber: number; afterCreatedAt?: string; order?: "recent";
+  limit: number; afterNumber: number; afterCreatedAt?: string; afterDue?: string; order?: "recent" | "due";
   status?: string; assigneeId?: string | null; areaId?: string; type?: string;
   /** Excludes finished tickets; combine with type to list open feedback. */
   open?: true;
   /** Case-insensitive (ASCII) substring of the code or title, across every page. */
   query?: string;
+  /** Inclusive local days; only dated tickets match. */
+  dueFrom?: string; dueTo?: string;
+  /** Exclusive end bound derived by the service from dueTo; repositories compare due strings with it. */
+  dueBefore?: string;
 }
 export interface Mutation {
   create: boolean; operation: string; idempotencyKey: string; fingerprint: string;
@@ -35,7 +40,11 @@ export interface TicketRepository {
   position(): Promise<{ epoch: string; sequence: number }>;
 }
 
-const editable = ["title", "description", "status", "assigneeId", "areaId", "type", "highlighted", "prUrl"] as const;
+const editable = ["title", "description", "status", "assigneeId", "areaId", "type", "highlighted", "prUrl", "due"] as const;
+
+function validDue(value: string): boolean {
+  try { return due(value) !== null; } catch { return false; }
+}
 
 export class TicketService {
   readonly repository: TicketRepository;
@@ -86,6 +95,7 @@ export class TicketService {
       if (typeof source.highlighted !== "boolean") throw new TaskiError("INVALID_INPUT", "Invalid highlighted");
       changes.highlighted = source.highlighted;
     }
+    if ("due" in source) changes.due = due(source.due);
     if ("prUrl" in source) {
       changes.prUrl = null;
       if (source.prUrl !== null) {
@@ -128,21 +138,27 @@ export class TicketService {
     // One extra internal row detects a continuation; public adapters cap pages at 50.
     integer(query.limit, "limit", 51);
     if (!Number.isSafeInteger(query.afterNumber) || query.afterNumber < 0) throw new TaskiError("INVALID_INPUT", "Invalid position");
-    const { limit: _limit, afterNumber, afterCreatedAt, order, open, query: search, ...filters } = query;
+    const { limit: _limit, afterNumber, afterCreatedAt, afterDue, order, open, query: search, dueFrom, dueTo, ...filters } = query;
     if (search !== undefined && (typeof search !== "string" || !search.trim() || search.length > 100)) {
       throw new TaskiError("INVALID_INPUT", "Invalid query: expected 1–100 characters");
     }
     if (open !== undefined && open !== true) throw new TaskiError("INVALID_INPUT", "Invalid open filter: use true or omit it");
     if (open && filters.status === "done") throw new TaskiError("INVALID_INPUT", "The open filter excludes done tickets");
-    if (order !== undefined && order !== "recent") throw new TaskiError("INVALID_INPUT", "Invalid list order");
+    if (order !== undefined && order !== "recent" && order !== "due") throw new TaskiError("INVALID_INPUT", "Invalid list order");
     if ((order === "recent" && afterNumber > 0) !== (afterCreatedAt !== undefined)
-        || (afterCreatedAt !== undefined && !Number.isFinite(Date.parse(afterCreatedAt)))) {
+        || (afterCreatedAt !== undefined && !Number.isFinite(Date.parse(afterCreatedAt)))
+        || (order === "due" && afterNumber > 0) !== (afterDue !== undefined)
+        || (afterDue !== undefined && !validDue(afterDue))) {
       throw new TaskiError("INVALID_CURSOR", "Invalid position for the selected list order");
     }
+    if (dueFrom !== undefined) calendarDate(dueFrom, "dueFrom");
+    if (dueTo !== undefined) calendarDate(dueTo, "dueTo");
+    if (dueFrom !== undefined && dueTo !== undefined && dueTo < dueFrom) throw new TaskiError("INVALID_INPUT", "Invalid range: dueTo must be on or after dueFrom");
     this.changes(filters);
     if (filters.areaId !== undefined && this.trackStates && !(await this.trackStates()).has(filters.areaId)) throw new TaskiError("UNKNOWN_AREA");
     await this.repository.initialize(this.context.project);
-    return this.repository.list(query);
+    // The repository compares due strings, so the end bound is the day after dueTo.
+    return this.repository.list({ ...query, ...(dueTo === undefined ? {} : { dueBefore: addDays(dueTo, 1) }) });
   }
 
   async create(input: unknown, actorInput: Actor): Promise<Receipt> {
@@ -155,7 +171,7 @@ export class TicketService {
     const at = this.runtime.now();
     const ticket: TicketDraft = { id: this.runtime.id(), prefix: this.context.project.prefix, baseUrl: this.context.project.baseUrl,
       title: changes.title, description: "", status: "todo", assigneeId: null, areaId: this.context.defaultAreaId,
-      type: "task", highlighted: false, prUrl: null, ...changes, version: 1, createdBy: request.actor.memberId, createdAt: at, updatedAt: at };
+      type: "task", highlighted: false, prUrl: null, due: null, ...changes, version: 1, createdBy: request.actor.memberId, createdAt: at, updatedAt: at };
     this.completion(ticket.status, request.actor);
     await this.activeArea(changes.areaId);
     const delta = Object.fromEntries(editable.map((key) => [key, { before: null, after: ticket[key] }]));

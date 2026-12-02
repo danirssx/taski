@@ -4,6 +4,7 @@ import { Button, Field, StatusMessage } from "../../components.tsx";
 import { Conversation } from "./conversation.tsx";
 import type { ConversationDraft } from "./conversation.tsx";
 import { TicketAreaField } from "./ticket-area-field.tsx";
+import { TicketDueField } from "./ticket-due-field.tsx";
 import { TicketAttachments } from "./ticket-attachments.tsx";
 import { useTicketEdit } from "./use-ticket-edit.ts";
 import type { Draft } from "./use-ticket-edit.ts";
@@ -74,6 +75,7 @@ export function TicketEditor({ initial, project, client, drafts, conversations, 
           <TicketAreaField id="ticket-area" label="Área de la tarea" areas={project?.areas ?? []}
             value={draft.edits.areaId} onChange={(areaId) => change({ areaId })} />
         </div>
+        <TicketDueField value={draft.edits.due ?? null} onChange={(due) => change({ due })} />
         <label htmlFor="description">Descripción</label>
         <textarea id="description" className="editor-description" placeholder="Añade contexto…" value={draft.edits.description ?? ""} onChange={(e) => change({ description: e.target.value })} />
         <div className="editor-pr">

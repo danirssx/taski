@@ -1,9 +1,9 @@
 import { readFile, writeFile } from "node:fs/promises";
-import { definitions, deleteHorizonDefinition, deleteTicketDefinition, trackStateDefinitions } from "../src/adapters/api/contract.ts";
+import { calendarDefinition, definitions, deleteHorizonDefinition, deleteTicketDefinition, trackStateDefinitions } from "../src/adapters/api/contract.ts";
 import { attachmentContentTypes, maxAttachmentBytes, maxTicketAttachments } from "../src/contracts/attachments.ts";
 
 const components = {};
-const httpDefinitions = [...definitions, deleteTicketDefinition, deleteHorizonDefinition, ...trackStateDefinitions];
+const httpDefinitions = [...definitions, deleteTicketDefinition, deleteHorizonDefinition, ...trackStateDefinitions, calendarDefinition];
 for (const definition of httpDefinitions) {
   components[`${definition.name}Input`] = definition.inputSchema;
   components[`${definition.name}Output`] = definition.outputSchema;
@@ -19,7 +19,7 @@ const routes = [
   ["post", "/api/v1/horizon", "save_horizon"], ["patch", "/api/v1/horizon/{id}", "save_horizon"], ["delete", "/api/v1/horizon/{id}", "delete_horizon"],
   ["post", "/api/v1/areas/{areaId}/archive", "archive_area"], ["post", "/api/v1/areas/{areaId}/restore", "restore_area"],
   ["delete", "/api/v1/areas/{areaId}", "delete_area"],
-  ["get", "/api/v1/summary", "get_summary"], ["get", "/api/v1/areas", "list_areas"], ["patch", "/api/v1/areas/{areaId}", "update_area"],
+  ["get", "/api/v1/summary", "get_summary"], ["get", "/api/v1/calendar", "get_calendar"], ["get", "/api/v1/areas", "list_areas"], ["patch", "/api/v1/areas/{areaId}", "update_area"],
 ];
 for (const [method, path, name] of routes) {
   const definition = httpDefinitions.find((entry) => entry.name === name);

@@ -1,11 +1,13 @@
 export type Status = "todo" | "in_progress" | "in_review" | "done";
 export interface Summary {
   key: string; title: string; status: Status; assigneeId: string | null; highlighted: boolean; version: number;
+  /** Present only on dated tickets: `YYYY-MM-DD` or `YYYY-MM-DDTHH:MM`, installation local time. */
+  due?: string;
 }
 export interface WorkSummary extends Summary {
   areaId: string; type: "task" | "feedback"; prUrl: string | null; createdBy: string; createdAt?: string;
 }
-export interface WorkTicket extends WorkSummary { url: string; description: string }
+export interface WorkTicket extends Omit<WorkSummary, "due"> { url: string; description: string; due: string | null }
 export interface FullTicket extends WorkTicket { id: string; createdAt: string; updatedAt: string }
 export interface Actor {
   memberId: string; name: string; kind: "person" | "agent"; channel: "web" | "http" | "mcp";
@@ -21,7 +23,9 @@ export type TicketResult<V extends TicketView = "work"> = {
 export type ListView = "summary" | "work";
 export interface ListOptions<V extends ListView = "summary"> {
   limit?: number; cursor?: string; status?: Status; open?: true; query?: string; assigneeId?: string | null; areaId?: string;
-  type?: "task" | "feedback"; view?: V; order?: "recent";
+  type?: "task" | "feedback"; view?: V; order?: "recent" | "due";
+  /** Inclusive local days (`YYYY-MM-DD`); only dated tickets match. */
+  dueFrom?: string; dueTo?: string;
 }
 export type ListResult<V extends ListView = "summary"> = {
   items: (V extends "work" ? WorkSummary : Summary)[]; nextCursor: string | null; activityCursor: string; omitted: string[];
@@ -29,6 +33,8 @@ export type ListResult<V extends ListView = "summary"> = {
 export interface Edits {
   title?: string; description?: string; status?: Status; assigneeId?: string | null;
   areaId?: string; type?: "task" | "feedback"; highlighted?: boolean; prUrl?: string | null;
+  /** `YYYY-MM-DD` (all day) or `YYYY-MM-DDTHH:MM` in the installation's local time; null removes it from the calendar. */
+  due?: string | null;
 }
 export interface CreateTicket extends Edits { title: string; idempotencyKey: string }
 export interface Mutation { expectedVersion: number; idempotencyKey: string }
@@ -79,7 +85,27 @@ export interface ProjectSummary {
   tracks: TrackSummary[];
   /** Archived tracks with their progress; not counted in totals. */
   archived: TrackSummary[];
+  /** Unfinished tickets due within 14 days (today included) and before today; ten each. */
+  upcoming: AgendaItem[];
+  overdue: AgendaItem[];
 }
+export interface AgendaItem { key: string; title: string; areaId: string; status: Status; due: string }
+
+export interface CalendarQuery { from: string; to: string; areaId?: string; includeArchived?: boolean }
+export interface CalendarTrack { id: string; label: string; state: TrackState; tone: number; targetDate: string | null; version: number }
+export interface CalendarTicketItem {
+  kind: "ticket"; key: string; title: string; status: Status; type: "task" | "feedback"; areaId: string;
+  assigneeId: string | null; highlighted: boolean; due: string; date: string; time: string | null; version: number;
+}
+export interface CalendarTrackItem { kind: "track"; areaId: string; label: string; date: string; version: number }
+export type CalendarItem = CalendarTicketItem | CalendarTrackItem;
+/** Tickets with `due` and track target dates by local day. `today` comes from the installation's timezone. */
+export interface Calendar {
+  today: string; timezone: string; from: string; to: string;
+  tracks: CalendarTrack[]; items: CalendarItem[]; overdue: CalendarTicketItem[]; truncated: boolean;
+}
+/** `notModified` answers a matching ETag without resending the calendar. */
+export type CalendarResponse = { notModified: true; etag: string } | { notModified: false; etag: string | null; calendar: Calendar };
 export interface ProjectSummaryText { today: string; text: string }
 
 export type HorizonStatus = "idea" | "exploring" | "planned" | "archived";

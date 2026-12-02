@@ -42,6 +42,7 @@ Estado: núcleo persistente, acceso de equipo, API y cliente TypeScript disponib
 - [Q2 · Imágenes, voz, sticky notes, WhatsApp y guía MCP en la web](q2.md)
 - [Horizonte · documentos para lo que viene](horizonte.md) y su [verificación](verification/horizonte.md)
 - [Resumen y tracks · plan por bloques](tracks.md) y su [verificación](verification/tracks.md)
+- [Calendario · plan por bloques](calendario.md)
 
 ## Se entrega con cada bloque funcional
 

@@ -28,14 +28,17 @@ function nonnegative(value: unknown): number {
   if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) throw new TaskiError("INVALID_CURSOR");
   return value;
 }
-const listFields = ["status", "open", "query", "assigneeId", "areaId", "type", "view", "order"] as const;
+const listFields = ["status", "open", "query", "assigneeId", "areaId", "type", "dueFrom", "dueTo", "view", "order"] as const;
 function checkEpoch(cursor: Record<string, unknown>, epoch: string): void {
   if (cursor.epoch !== epoch) throw new TaskiError("CURSOR_EXPIRED", "Resynchronize project, ticket pages and activity from a fresh cursor");
 }
-function summary(t: TicketSummary) { return { key: t.key, title: t.title, status: t.status, assigneeId: t.assigneeId, highlighted: t.highlighted, version: t.version }; }
+/** `due` appears only on dated tickets, so undated lists cost nothing extra. */
+function summary(t: TicketSummary) {
+  return { key: t.key, title: t.title, status: t.status, assigneeId: t.assigneeId, highlighted: t.highlighted, version: t.version, ...(t.due ? { due: t.due } : {}) };
+}
 function full(t: Ticket) {
   return { id: t.id, key: t.key, url: t.url, title: t.title, description: t.description, status: t.status,
-    assigneeId: t.assigneeId, areaId: t.areaId, type: t.type, highlighted: t.highlighted, prUrl: t.prUrl,
+    assigneeId: t.assigneeId, areaId: t.areaId, type: t.type, highlighted: t.highlighted, prUrl: t.prUrl, due: t.due,
     version: t.version, createdBy: t.createdBy, createdAt: t.createdAt, updatedAt: t.updatedAt };
 }
 
@@ -120,6 +123,7 @@ export class Operations {
     const position = await this.position();
     let afterNumber = 0;
     let afterCreatedAt: string | undefined;
+    let afterDue: string | undefined;
     let filters = Object.fromEntries(Object.entries(args).filter(([key]) => !["limit", "cursor"].includes(key)));
     if (args.cursor !== undefined) {
       const cursor = decode(args.cursor, "tickets"); checkEpoch(cursor, position.epoch);
@@ -129,6 +133,10 @@ export class Operations {
         if (typeof cursor.afterCreatedAt !== "string" || cursor.afterCreatedAt.length > 30) throw new TaskiError("INVALID_CURSOR");
         afterCreatedAt = cursor.afterCreatedAt;
       }
+      if (cursor.afterDue !== undefined) {
+        if (typeof cursor.afterDue !== "string" || cursor.afterDue.length > 16) throw new TaskiError("INVALID_CURSOR");
+        afterDue = cursor.afterDue;
+      }
       const saved = record(cursor.filters, listFields);
       for (const [key, value] of Object.entries(filters)) if (!(key in saved) || canonical(value) !== canonical(saved[key])) throw new TaskiError("INVALID_CURSOR");
       filters = saved;
@@ -136,17 +144,19 @@ export class Operations {
     const view = filters.view ?? "summary";
     if (!["summary", "work"].includes(view as string)) throw new TaskiError("INVALID_INPUT", "Invalid list view");
     const { view: _view, ...queryFilters } = filters;
-    const query = { ...queryFilters, limit: limit + 1, afterNumber, ...(afterCreatedAt === undefined ? {} : { afterCreatedAt }) };
+    const query = { ...queryFilters, limit: limit + 1, afterNumber, ...(afterCreatedAt === undefined ? {} : { afterCreatedAt }),
+      ...(afterDue === undefined ? {} : { afterDue }) };
     const all = await this.service.list(query as ListQuery);
     const end = await this.position();
     if (end.sequence !== position.sequence) throw new TaskiError("INVALID_CURSOR", "List changed; retry the query");
     const rows = all.slice(0, limit);
     const recent = filters.order === "recent";
+    const byDue = filters.order === "due";
     const last = rows.at(-1);
     return { items: rows.map((t) => view === "summary" ? summary(t) : { ...summary(t), areaId: t.areaId, type: t.type, prUrl: t.prUrl, createdBy: t.createdBy,
       ...(recent ? { createdAt: t.createdAt } : {}) }),
       nextCursor: all.length > limit && last ? encode({ kind: "tickets", epoch: position.epoch, revision: position.sequence,
-        afterNumber: last.number, ...(recent ? { afterCreatedAt: last.createdAt } : {}), filters }) : null,
+        afterNumber: last.number, ...(recent ? { afterCreatedAt: last.createdAt } : {}), ...(byDue ? { afterDue: last.due } : {}), filters }) : null,
       activityCursor: encode({ kind: "activity", epoch: position.epoch, after: position.sequence }),
       omitted: view === "summary" ? ["description", "comments", "history", "areaId", "type", "prUrl", "createdBy"] : ["description", "comments", "history"] };
   }
@@ -166,8 +176,8 @@ export class Operations {
     }
     const all = limit === 0 ? [] : await this.service.repository.comments(t.id, before, (limit as number) + 1);
     const comments = all.slice(0, limit as number);
-    const ticket = view === "summary" ? summary(t) : view === "work"
-      ? { ...summary(t), url: t.url, description: t.description, areaId: t.areaId, type: t.type, prUrl: t.prUrl, createdBy: t.createdBy } : full(t);
+    const ticket = view === "summary" ? { ...summary(t), due: t.due } : view === "work"
+      ? { ...summary(t), url: t.url, description: t.description, areaId: t.areaId, type: t.type, prUrl: t.prUrl, due: t.due, createdBy: t.createdBy } : full(t);
     return { ticket, comments: comments.slice().reverse().map(({ ticketId: _id, ...c }) => c),
       nextCommentsCursor: all.length > (limit as number) ? encode({ kind: "comments", epoch: position.epoch, ticketId: t.id,
         version: t.version, before: comments.at(-1)!.ticketVersion }) : null,

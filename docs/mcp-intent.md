@@ -70,9 +70,9 @@ Muestras proxy del informe B6-02; summary/work/full leen el mismo estado del tic
 | --- | --- | --- |
 | Configuración completa | 268 | 833 |
 | Configuración conocida | 88 | 191 |
-| Ticket summary, sin comentarios | 82 | 325 |
-| Ticket work y dos comentarios | 296 | 954 |
-| Ticket full y dos comentarios | 352 | 1047 |
+| Ticket summary, sin comentarios | 86 | 336 |
+| Ticket work y dos comentarios | 295 | 965 |
+| Ticket full y dos comentarios | 351 | 1058 |
 | Recibo de estado + avance | 74 | 193 |
 | Recibo de PR + estado | 47 | 135 |
 | Recibo de patch + avance | 72 | 198 |
@@ -81,7 +81,7 @@ La lista normal de 20 resúmenes ocupa 808 tokens proxy, dentro de 1600. Los tre
 
 Los UUID y timestamps reales hacen variar algunos conteos de tokens. `--check` compara exactamente los bytes, la estructura del informe, las rondas y los conteos deterministas; permite variación solo en los conteos nombrados en `variableTokenMetrics` y exige que los presupuestos de la ejecución actual pasen. No sustituye IDs o fechas en el payload para lograr un resultado fijo. Cada artefacto representa una muestra, sin estadística de latencia o consumo del modelo.
 
-La entrada larga se informa aparte: una descripción de 46.006 caracteres se recupera íntegra y llega a 46.008 tras el patch. Su creación cuesta 10.020 tokens proxy de argumentos y su lectura de trabajo 10.107 de resultado; el patch de cinco caracteres por siete usa 36 tokens de argumentos. Las aserciones comprueban el texto exacto final. Estas lecturas grandes no se presentan como recibos ordinarios ni se recortan para entrar en su presupuesto.
+La entrada larga se informa aparte: una descripción de 46.006 caracteres se recupera íntegra y llega a 46.008 tras el patch. Su creación cuesta 10.020 tokens proxy de argumentos y su lectura de trabajo 10.113 de resultado; el patch de cinco caracteres por siete usa 36 tokens de argumentos. Las aserciones comprueban el texto exacto final. Estas lecturas grandes no se presentan como recibos ordinarios ni se recortan para entrar en su presupuesto.
 
 ## Llamadas y rondas
 

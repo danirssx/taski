@@ -29,3 +29,44 @@ test("stable routes preserve drafts across tasks and resolve real version confli
   await page.keyboard.press("Escape"); await expect(page).toHaveURL("http://127.0.0.1:5174/");
   await page.goBack(); await expect(page.getByLabel("Título", { exact: true })).toHaveValue("Borrador de la tarea");
 });
+
+test("a delivery date is saved with the read version, survives a conflict and shows on the row", async ({ page }, testInfo) => {
+  const app = "http://127.0.0.1:5174";
+  await page.goto(app);
+  await page.getByLabel("Código del equipo").fill("browser-fixture-only");
+  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Todo el equipo", exact: true }).click();
+  const title = `Entrega · ${testInfo.project.name}`;
+  const created = await (await page.request.post(`${app}/api/v1/tickets`, { data: { title, idempotencyKey: title } })).json();
+  await page.goto(`${app}/t/${created.key}`);
+  await expect(page.getByLabel("Título", { exact: true })).toHaveValue(title);
+  await expect(page.getByLabel("Hora de entrega (opcional)")).toBeDisabled();
+  await page.getByLabel("Fecha de entrega").fill("2026-12-04");
+  await page.getByLabel("Hora de entrega (opcional)").fill("10:00");
+  // Someone else edits the ticket before the date is saved.
+  const external = await page.request.patch(`${app}/api/v1/tickets/${created.key}`, { data: { expectedVersion: 1, idempotencyKey: `${title}-external`, changes: { description: "Contexto externo" } } });
+  expect(external.ok()).toBe(true);
+  await page.getByRole("button", { name: "Guardar cambios", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText("Otra persona");
+  await page.getByRole("button", { name: "Consultar versión actual y conservar borrador" }).click();
+  await expect(page.getByLabel("Descripción", { exact: true })).toHaveValue("Contexto externo");
+  await expect(page.getByLabel("Fecha de entrega")).toHaveValue("2026-12-04");
+  await expect(page.getByLabel("Hora de entrega (opcional)")).toHaveValue("10:00");
+  await page.getByRole("button", { name: "Guardar cambios", exact: true }).click();
+  await expect(page.getByRole("region").getByRole("status")).toContainText("Cambios guardados");
+  const saved = await (await page.request.get(`${app}/api/v1/tickets/${created.key}`)).json();
+  expect(saved.ticket.due).toBe("2026-12-04T10:00");
+  expect(saved.ticket.description).toBe("Contexto externo");
+  await page.keyboard.press("Escape");
+  await page.getByLabel("Buscar entre los tickets cargados").fill(title);
+  await expect(page.locator(".ticket-row", { hasText: title }).locator(".ticket-row__due")).toContainText(/vence 4 dic, 10:00|venció 4 dic, 10:00/);
+
+  await page.getByRole("button", { name: title, exact: true }).click();
+  await page.getByRole("button", { name: "Quitar fecha" }).click();
+  await expect(page.getByText("Sin fecha: no aparece en el calendario.")).toBeVisible();
+  await page.getByRole("button", { name: "Guardar cambios", exact: true }).click();
+  await expect(page.getByRole("region").getByRole("status")).toContainText("Cambios guardados");
+  expect((await (await page.request.get(`${app}/api/v1/tickets/${created.key}`)).json()).ticket.due).toBeNull();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".ticket-row", { hasText: title }).locator(".ticket-row__due")).toHaveCount(0);
+});

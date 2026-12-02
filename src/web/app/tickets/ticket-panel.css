@@ -41,6 +41,16 @@
   width: 100%; min-width: 0; min-height: 34px; margin-top: 4px; padding-inline: 5px; background: var(--surface);
   border: 1px solid var(--line-strong); border-radius: var(--radius); font-size: 11px;
 }
+.ticket-editor fieldset.editor-due { margin: -11px 0 22px; }
+.editor-due legend { padding: 0; font-size: 10px; color: var(--muted); }
+.editor-due__inputs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; }
+.editor-due input {
+  min-height: 34px; padding-inline: 6px; background: var(--surface); color: var(--text);
+  border: 1px solid var(--line-strong); border-radius: var(--radius); font: inherit; font-size: 11px;
+}
+.editor-due input:disabled { opacity: .55; }
+.editor-due__clear { min-height: 34px; padding: 0 8px; border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 11px; text-decoration: underline; cursor: pointer; }
+.editor-due__hint { margin: 4px 0 0; font-size: 10px; color: var(--muted); }
 .editor-description {
   display: block; min-height: 130px; width: 100%; margin: 8px 0 30px; padding: 1px 0; border: 0;
   border-radius: 2px; background: transparent; font-size: 12px; line-height: 1.85; resize: vertical;
@@ -86,6 +96,7 @@
   .app .detail-panel input, .app .detail-panel textarea, .app .detail-panel select { font-size: 16px; }
   .app .detail-panel .editor-title { font-size: 23px; }
   .editor-metadata select, .feedback-area select { min-height: 44px; }
+  .editor-due input, .editor-due__clear { min-height: 44px; }
   .app .detail-panel .editor-footer .button { min-height: 44px; }
   .app .detail-panel .button--secondary { min-height: 44px; }
   .feedback-management summary, .conversation[aria-label="Comentarios"] .button--primary { min-height: 44px; }

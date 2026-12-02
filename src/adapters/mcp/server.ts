@@ -7,6 +7,8 @@ import { TicketService } from "../../application/tickets.ts";
 import { AreaPlanService } from "../../application/areas.ts";
 import { SummaryService } from "../../application/summary.ts";
 import { HorizonService } from "../../application/horizon.ts";
+import { CalendarService } from "../../application/calendar.ts";
+import { D1CalendarRepository } from "../storage/d1-calendar.ts";
 import { D1HorizonRepository } from "../storage/d1-horizon.ts";
 import { D1SummaryRepository } from "../storage/d1-summary.ts";
 import { D1AreaPlanRepository } from "../storage/d1-area-plans.ts";
@@ -37,7 +39,8 @@ export async function mcp(request: Request, env: AccessEnvironment, config: Inst
     const actor = await new TeamAccess(env, config).authenticate(request, "mcp");
     const areas = new AreaPlanService(new D1AreaPlanRepository(env.DB), config, runtime);
     const operations = new Operations(new TicketService(new D1TicketRepository(env.DB), config, runtime, () => areas.states()), config,
-      areas, new SummaryService(new D1SummaryRepository(env.DB), areas, config, runtime),
+      areas, new SummaryService(new D1SummaryRepository(env.DB), areas, config, runtime,
+        new CalendarService(new D1CalendarRepository(env.DB), areas, config, runtime)),
       new HorizonService(new D1HorizonRepository(env.DB), config, runtime, () => areas.states()));
     const handler = createMcpHandler(() => {
       const server = new McpServer({ name: "taski", version: "0.0.0" }, { instructions: serverInstructions, jsonSchemaValidator: validator });
