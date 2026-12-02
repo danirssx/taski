@@ -102,6 +102,7 @@
             "in": "query",
             "required": false,
             "schema": {
+              "type": "boolean",
               "const": true
             }
           },
@@ -1432,6 +1433,7 @@
                     "maxLength": 64
                   },
                   "create": {
+                    "type": "boolean",
                     "const": true
                   }
                 },
@@ -1473,6 +1475,7 @@
             "in": "query",
             "required": false,
             "schema": {
+              "type": "string",
               "const": "text"
             }
           }
@@ -2438,6 +2441,7 @@
             ]
           },
           "open": {
+            "type": "boolean",
             "const": true
           },
           "query": {
@@ -3431,6 +3435,7 @@
             "maxLength": 64
           },
           "create": {
+            "type": "boolean",
             "const": true
           }
         },
@@ -3488,6 +3493,7 @@
         "type": "object",
         "properties": {
           "format": {
+            "type": "string",
             "const": "text"
           }
         },

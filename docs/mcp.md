@@ -66,7 +66,7 @@ JS
 
 ## Catorce herramientas
 
-Los esquemas de entrada/salida se publican en `tools/list`, desde el [contrato compartido](../src/adapters/api/contract.ts). Las entradas rechazan campos desconocidos. Las ocho lecturas llevan `readOnlyHint: true`; las mutaciones requieren clave idempotente, y editar un ticket, un track o un documento de Horizonte requiere `expectedVersion`.
+Los esquemas de entrada/salida se publican en `tools/list`, desde el [contrato compartido](../src/adapters/api/contract.ts). Las entradas rechazan campos desconocidos. Todo campo de valor fijo declara también su tipo (por ejemplo, `create` es `{"type":"boolean","const":true}`), para que los clientes que tipan los argumentos desde el esquema no lo envíen como texto. Las ocho lecturas llevan `readOnlyHint: true`; las mutaciones requieren clave idempotente, y editar un ticket, un track o un documento de Horizonte requiere `expectedVersion`.
 
 | Herramienta | Entrada y resultado |
 | --- | --- |
@@ -141,7 +141,7 @@ Sin argumentos imprime una medición nueva. `--write` actualiza el [informe vers
 
 | Artefacto medido | Tokens proxy | Bytes UTF-8 | Presupuesto proxy |
 | --- | --- | --- | --- |
-| `tools/list` completo + instrucciones | 4697 | 18585 | 4800 |
+| `tools/list` completo + instrucciones | 4711 | 18635 | 4800 |
 | Resultado de listar 20 resúmenes | 808 | 2616 | 1600 |
 | Recibo de crear/asignar | 65 | 206 | 200 |
 
