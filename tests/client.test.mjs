@@ -61,4 +61,7 @@ test("client reads the calendar and revalidates it with the last ETag", async ()
   const dated = await client.listTickets({ dueFrom: "2026-12-05", dueTo: "2026-12-05", order: "due" });
   assert.deepEqual(dated.items.map((item) => item.due), ["2026-12-05T10:00"]);
   await assert.rejects(client.getCalendar({ from: "2026-12-06", to: "2026-11-30" }), (e) => e instanceof TaskiClientError && e.code === "INVALID_INPUT");
+  // Subscription links belong to a person's web session; an agent's code cannot create them.
+  await assert.rejects(client.createCalendarFeed("Agente"), (e) => e instanceof TaskiClientError && e.code === "ACCESS_DENIED");
+  await assert.rejects(client.listCalendarFeeds(), (e) => e instanceof TaskiClientError && e.status === 403);
 });

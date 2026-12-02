@@ -8,8 +8,8 @@ Plan para ver en un calendario lo que vence: la fecha de entrega de cada ticket 
 | C2 · Núcleo y API de calendario | Implementado: [`GET /api/v1/calendar`](api.md#calendario) con ETag, `dueFrom`/`dueTo`/`order: "due"` en `list_tickets` y `upcoming`/`overdue` en `get_summary` |
 | C3 · Vista Calendario | Implementado: mes, semana y agenda en `/calendario`, filtros por track y teclado; ver [web](web.md#calendario) |
 | C4 · Reprogramar y crear | Implementado: arrastrar conservando la hora, `Alt` + flechas, «Cambiar fecha…», Deshacer, conflictos de versión y crear en un día |
-| C5 · Suscripción ICS y token de dispositivo | Pendiente |
-| C6 · Validación y entrega | Pendiente |
+| C5 · Suscripción ICS y token de dispositivo | Implementado: [enlaces de suscripción](api.md#suscripción-al-calendario) ICS/JSON con token por dispositivo y **Suscribirse** en la [web](web.md#calendario) |
+| C6 · Validación y entrega | Recorrido automatizado y [verificación](verification/calendario.md); despliegue y suscripción real en Apple y Google pendientes de la instalación |
 
 ## Conceptos
 

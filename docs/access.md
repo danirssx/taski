@@ -20,6 +20,8 @@ El servidor valida un código compartido elegido por la instalación. Las person
 
 La cookie es HttpOnly, SameSite=Strict, Path=/ y Secure sobre HTTPS; en HTTP de loopback se permite desarrollo. Expira a los siete días. D1 conserva solo su hash y vencimiento; logout la revoca. Cambiar el código invalida sesiones anteriores. Miembros retirados de configuración no pueden seguir usando una sesión antigua.
 
+Los [enlaces de suscripción al calendario](api.md#suscripción-al-calendario) son la única credencial que viaja en una URL, porque las apps de calendario no envían cabeceras. Dan solo lectura del calendario, los crea una persona con sesión web, D1 guarda solo su hash y se revocan uno a uno o todos a la vez al cambiar el código del equipo.
+
 Las escrituras de sesión exigen JSON y rechazan Origin distinto al del Worker. Hay límite simple de diez códigos fallidos por origen de red en una ventana de un minuto, con HTTP 429/Retry-After. Se almacena un bucket hash, no el código ni IP en texto. No pretende reemplazar identidad individual o un sistema avanzado de permisos.
 
 El backend no registra el código en respuestas, actividad o errores. El bundle web de componentes no importa el adaptador de acceso. La API de tickets y el [MCP](mcp.md) usan esta frontera y el mismo núcleo.

@@ -17,6 +17,8 @@ El [OpenAPI 3.1](api/openapi.json) se genera desde los catorce contratos compart
 | GET /api/v1/activity | Cambios desde cursor; filtro ticketKey opcional. |
 | GET /api/v1/summary | Resumen del proyecto por track, calculado en el servidor, con lo próximo y lo atrasado. `format=text` devuelve solo el texto con barras. |
 | GET /api/v1/calendar | Tickets con fecha de entrega y fechas meta de tracks de un rango de días, más los atrasados. ETag y 304. |
+| GET/POST /api/v1/calendar/feeds, DELETE /api/v1/calendar/feeds/{id} | [Enlaces de suscripción](#suscripción-al-calendario) de la persona con sesión web: listar, crear (la URL se devuelve una sola vez) y revocar. |
+| GET /api/v1/calendar/feeds/{token}.ics o .json | Calendario suscrito, sin sesión: el enlace es la credencial. De 7 días atrás a 60 adelante. |
 | GET /api/v1/horizon | Documentos de Horizonte con extracto; filtros `status` y `areaId`. |
 | POST /api/v1/horizon | Crear un documento desde `markdown` o `blocks`. |
 | GET /api/v1/horizon/{id} | Documento en Markdown; `format=blocks` lo devuelve por bloques. |
@@ -84,6 +86,18 @@ Una fecha inexistente (como `2027-02-29`), una hora como `24:00` o un valor con 
 `areaId` limita la respuesta a un track. Los tracks archivados y sus tickets solo aparecen con `includeArchived=true`; los eliminados nunca aparecen. Un rango invertido o mayor de 92 días devuelve `INVALID_INPUT` y un track desconocido, `UNKNOWN_AREA`.
 
 La respuesta lleva un `ETag`. Envíalo en `If-None-Match` y el servidor responde `304 Not Modified`, sin cuerpo, mientras no cambien los tickets, los tracks, la configuración, el día de hoy ni los parámetros. Los agentes leen lo mismo con `list_tickets` (`dueFrom`, `dueTo`, `order=due`) y `list_areas`.
+
+## Suscripción al calendario
+
+Apple Calendar, Google Calendar y otras apps no pueden iniciar sesión, así que se suscriben con un enlace secreto. Solo una persona con sesión web crea, lista o revoca sus enlaces; un agente recibe `403 ACCESS_DENIED`.
+
+- `POST /api/v1/calendar/feeds` con `{"label":"iPhone"}` (1–60 caracteres, opcional) devuelve `201` con `feed` (`id`, `label`, `createdAt`, `lastUsedAt`) y el enlace en tres formas: `url` (`…/api/v1/calendar/feeds/<token>.ics`), `webcal` (la misma con `webcal://`, para Apple Calendar) y `json`. **Es la única vez que se devuelve**: Taski guarda solo el SHA-256 del token. Cada persona tiene hasta 10 enlaces activos.
+- `GET /api/v1/calendar/feeds` lista los enlaces activos de esa persona por nombre, sin URL. `DELETE /api/v1/calendar/feeds/<id>` revoca uno; repetirlo no cambia nada.
+- `GET …/feeds/<token>.ics` devuelve iCalendar (RFC 5545) y `…/feeds/<token>.json`, el mismo contenido que [`GET /api/v1/calendar`](#calendario). La ventana va de 7 días antes a 60 días después de hoy, con los tracks activos. Responde `ETag` y `304`. Un token desconocido, revocado o creado con otro código del equipo responde `404`, igual que uno mal formado.
+
+En el ICS, una entrega con hora es un evento de 30 minutos convertido a UTC desde la zona de la instalación (`2026-12-04T10:00` en `America/Caracas` → `DTSTART:20261204T140000Z`); una entrega de todo el día y una fecha meta son eventos de fecha (`DTSTART;VALUE=DATE:20261204`). Cada evento tiene un `UID` estable (`DEMO-012@<host>` o `track-pagos@<host>`), `SEQUENCE` con la versión, el enlace al ticket o al track, y el nombre del track en `CATEGORIES`. Las tareas terminadas llevan ✓ y las fechas meta, `◆ Pagos · fecha meta`.
+
+El enlace da acceso de lectura a títulos y fechas sin código: quien lo tenga lo ve. Revócalo si se filtra. Cambiar el código del equipo revoca todos los enlaces a la vez, igual que las sesiones.
 
 
 ## Imágenes adjuntas

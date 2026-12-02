@@ -106,6 +106,11 @@ export interface Calendar {
 }
 /** `notModified` answers a matching ETag without resending the calendar. */
 export type CalendarResponse = { notModified: true; etag: string } | { notModified: false; etag: string | null; calendar: Calendar };
+/** A calendar subscription link of the signed-in person. The link itself is returned only once, on creation. */
+export interface CalendarFeed { id: string; label: string; createdAt: string; lastUsedAt: string | null }
+export interface CalendarFeedList { items: CalendarFeed[] }
+/** `url` (https), `webcal` (for Apple Calendar) and `json` point to the same secret link. */
+export interface CreatedCalendarFeed { feed: CalendarFeed; url: string; webcal: string; json: string }
 export interface ProjectSummaryText { today: string; text: string }
 
 export type HorizonStatus = "idea" | "exploring" | "planned" | "archived";

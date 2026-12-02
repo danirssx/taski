@@ -75,7 +75,33 @@ paths["/api/v1/tickets/{key}/attachments/{id}"] = { parameters: [ticketKeyParame
   },
   delete: { operationId: "remove_attachment", responses: { 204: { description: "Removed by the uploader." }, default: attachmentError } },
 };
-paths["/api/v1/access"] = { get: { operationId: "get_access_options", security: [], responses: { 200: { description: "Public project/brand names and selectable configured members; no secrets or tickets" } } } };
+const feed = { type: "object", additionalProperties: false, required: ["id", "label", "createdAt", "lastUsedAt"], properties: {
+  id: { type: "string" }, label: { type: "string", minLength: 1, maxLength: 60 }, createdAt: { type: "string", format: "date-time" },
+  lastUsedAt: { type: ["string", "null"], format: "date-time" },
+} };
+const json = (schema, description) => ({ description, content: { "application/json": { schema } } });
+paths["/api/v1/calendar/feeds"] = {
+  get: { operationId: "list_calendar_feeds", security: [{ TeamCookie: [] }], description: "Active subscription links of the signed-in person, without their URLs.",
+    responses: { 200: json({ type: "object", required: ["items"], properties: { items: { type: "array", maxItems: 10, items: feed } } }, "Active links"), default: attachmentError } },
+  post: { operationId: "create_calendar_feed", security: [{ TeamCookie: [] }],
+    description: "Creates a secret ICS/JSON link for this person (at most 10 active). The URL is returned only in this response; only a hash is stored. Rotating the team code revokes every link.",
+    requestBody: { required: true, content: { "application/json": { schema: { type: "object", additionalProperties: false, properties: { label: feed.properties.label } } } } },
+    responses: { 201: json({ type: "object", required: ["feed", "url", "webcal", "json"], properties: {
+      feed, url: { type: "string", format: "uri" }, webcal: { type: "string" }, json: { type: "string", format: "uri" },
+    } }, "New link, shown once"), default: attachmentError } },
+};
+paths["/api/v1/calendar/feeds/{id}"] = { delete: { operationId: "revoke_calendar_feed", security: [{ TeamCookie: [] }],
+  parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
+  responses: { 200: json({ type: "object", required: ["id", "revoked"], properties: { id: { type: "string" }, revoked: { const: true } } }, "Revoked; repeating it is harmless"), default: attachmentError } } };
+paths["/api/v1/calendar/feeds/{token}.ics"] = { get: { operationId: "get_calendar_feed", security: [],
+  description: "Public subscription feed: tickets with a due date and track target dates from 7 days before to 60 days after today. Unknown, revoked or stale links answer 404. Supports ETag/If-None-Match.",
+  parameters: [{ name: "token", in: "path", required: true, schema: { type: "string", pattern: "^[a-f0-9]{64}$" } }],
+  responses: { 200: { description: "iCalendar (RFC 5545)", content: { "text/calendar": { schema: { type: "string" } } } }, 304: { description: "Not modified" }, default: attachmentError } } };
+paths["/api/v1/calendar/feeds/{token}.json"] = { get: { operationId: "get_calendar_feed_json", security: [],
+  description: "The same feed window as get_calendar JSON.",
+  parameters: [{ name: "token", in: "path", required: true, schema: { type: "string", pattern: "^[a-f0-9]{64}$" } }],
+  responses: { 200: { description: "Calendar", content: { "application/json": { schema: { $ref: "#/components/schemas/get_calendarOutput" } } } }, 304: { description: "Not modified" }, default: attachmentError } } };
+paths["/api/v1/access"] ={ get: { operationId: "get_access_options", security: [], responses: { 200: { description: "Public project/brand names and selectable configured members; no secrets or tickets" } } } };
 paths["/api/v1/session"] = {};
 for (const [method, operationId] of [["post", "create_session"], ["get", "get_session"], ["put", "change_member"], ["delete", "logout"]]) {
   const operation = { operationId, security: method === "post" ? [] : [{ TeamCookie: [] }], responses: { [method === "delete" ? "204" : "200"]: { description: method === "delete" ? "Session revoked; cookie cleared" : "Selected member and self_selected assurance; session cookie for POST/PUT" } } };

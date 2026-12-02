@@ -6,6 +6,7 @@ import { WorkspaceIcon } from "../shared/marks.tsx";
 import { Agenda } from "./calendar-agenda.tsx";
 import { ChangeDate, CreateOnDay } from "./calendar-dialogs.tsx";
 import { readHiddenTracks, saveHiddenTracks } from "./calendar-filters.ts";
+import { FeedSettings } from "./feed-settings.tsx";
 import { CalendarChip, MonthGrid, WeekView } from "./calendar-grid.tsx";
 import { gridTarget, moveOffset, shortcutAllowed } from "./calendar-keys.ts";
 import {
@@ -23,7 +24,8 @@ const modes: { id: CalendarMode; label: string; key: string }[] = [
 ];
 
 interface Toast { text: string; action?: { label: string; run: () => void }; tone?: "error" }
-type Dialog = { kind: "create"; date: string; returnTo: HTMLElement | null } | { kind: "change"; entry: Entry; returnTo: HTMLElement | null };
+type Dialog = { kind: "create"; date: string; returnTo: HTMLElement | null } | { kind: "change"; entry: Entry; returnTo: HTMLElement | null }
+  | { kind: "feeds"; returnTo: HTMLElement | null };
 
 /** Today in the browser, only until the server answers with the installation's today. */
 function browserToday(): string {
@@ -163,6 +165,9 @@ export function CalendarView({ client, memberId, project, mode, date, revision, 
         {modes.map((entry) => <Button key={entry.id} aria-pressed={mode === entry.id} aria-keyshortcuts={entry.key.toUpperCase()}
           onClick={() => onPlace({ mode: entry.id, ...(date ? { date } : {}) }, false)}>{entry.label}</Button>)}
       </div>
+      <Button variant="secondary" className="cal-subscribe" onClick={(event) => setDialog({ kind: "feeds", returnTo: event.currentTarget })}>
+        <WorkspaceIcon name="calendar" />Suscribirse
+      </Button>
       {!compact && <Button variant="primary" aria-keyshortcuts="N"
         onClick={(event) => setDialog({ kind: "create", date: mode === "agenda" ? today : focus, returnTo: event.currentTarget })}>
         <WorkspaceIcon name="plus" />Nueva tarea
@@ -243,6 +248,7 @@ export function CalendarView({ client, memberId, project, mode, date, revision, 
         onCreated();
         setToast({ text: `«${created}» creada para el ${weekdayShortDay(dialog.date)}.`, action: { label: "Abrir", run: () => { setToast(undefined); onOpenTicket(key); } } });
       }} />}
+    {dialog?.kind === "feeds" && <FeedSettings client={client} returnTo={dialog.returnTo} onClose={() => setDialog(undefined)} onExpired={onExpired} />}
     {dialog?.kind === "change" && <ChangeDate entry={dialog.entry} returnTo={dialog.returnTo} onClose={() => setDialog(undefined)}
       onSave={(due) => { const entry = dialog.entry; setDialog(undefined); void moveEntry(entry, due); }} />}
   </div>;

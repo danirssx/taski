@@ -23,6 +23,8 @@ export class TeamAccess {
     if (typeof code !== "string" || !code.length || code.length > 256) throw new TaskiError("CONFIGURATION_REQUIRED");
     return code;
   }
+  /** Hash of the current team code. Sessions and calendar links store it, so rotating the code revokes them. */
+  fingerprint(): Promise<string> { return runtime.hash(this.code()); }
   protected actor(memberId: string, channel: Actor["channel"], kind: Actor["kind"], client: string): Actor {
     const member = this.config.members.find((entry) => entry.id === memberId);
     if (!member) throw new TaskiError("UNKNOWN_MEMBER");

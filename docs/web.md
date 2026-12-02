@@ -91,6 +91,8 @@ Cada cambio usa la versión que se ve en pantalla. Si otra persona o un agente c
 
 **Nueva tarea** (o **Nueva tarea el 4 dic** en el panel del día) pide título, track y una hora opcional, y crea la tarea en el día seleccionado. Solo ofrece tracks activos; si alguien archivó el track mientras tanto, pide elegir otro.
 
+**Suscribirse** abre **Ver Taski en tu calendario**. Escribe un nombre como "iPhone" y pulsa **Crear enlace**: el enlace nuevo aparece **una sola vez**, con **Copiar**, **Abrir en Apple Calendar** y **Añadir a Google Calendar**. El calendario del dispositivo recibe tus tareas con fecha y las fechas meta de 7 días atrás a 60 adelante, y las actualiza solo. **Enlaces activos** muestra cada enlace por nombre con su último uso; **Revocar** lo corta de inmediato. Cambiar el código del equipo los revoca todos. Ver la [API de suscripción](api.md#suscripción-al-calendario).
+
 Atajos con el foco fuera de un campo de texto: `T` hoy, `M`, `S` y `A` cambian de vista, las flechas recorren los días (Inicio y Fin van al principio y al final de la semana; RePág y AvPág, al mes anterior y al siguiente), Enter lleva al panel del día y `N` crea una tarea en el día enfocado. El calendario se vuelve a consultar al volver a la pestaña; si nada cambió, el servidor responde 304 y no se descarga de nuevo.
 
 ## Espacio de trabajo

@@ -30,6 +30,10 @@ Imágenes y notas de voz en R2, sticky notes de escritorio, feedback automático
 
 Documentos por bloques, estilo Notion, para ideas, investigaciones y auditorías que todavía no son tareas. Se editan desde la web y se leen o escriben por MCP. Ver el [plan](horizonte.md) y la [verificación](verification/horizonte.md).
 
+## Calendario
+
+Fecha de entrega en tareas y feedback, una vista Calendario (mes, semana y agenda) para reprogramar arrastrando o con el teclado, y una suscripción ICS para ver Taski en Apple o Google Calendar. Los agentes leen y cambian las fechas por MCP. Ver el [plan](calendario.md) y la [verificación](verification/calendario.md). Quedan la migración remota, el despliegue y la prueba de suscripción en dispositivos reales.
+
 ## Resumen y tracks
 
 Taski funciona como recap rápido: un [Resumen](web.md#resumen) con lo que toca hacer, cifras y barras de progreso por track; prioridad y fecha por track; navegación por track con teclas y ⌘K; y un check de hecho en feedback. Ver el [plan por bloques](tracks.md) y la [verificación](verification/tracks.md). Quedan pendientes con el equipo la prueba en iPhone físico y confirmar el formato del texto para Telegram.

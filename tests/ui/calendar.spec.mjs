@@ -212,3 +212,34 @@ test("a track target date is a dashed ◆ item that moves through update_area", 
   await cell(page, next).getByRole("button", { name: "Fecha meta de General" }).click();
   await expect(page).toHaveURL(`${app}/track/general`);
 });
+
+test("Suscribirse creates a secret ICS link shown once, lists it by name and revokes it", async ({ page }, testInfo) => {
+  await signIn(page);
+  await page.goto(`${app}/calendario?vista=mes`);
+  const open = page.getByRole("button", { name: "Suscribirse" });
+  await open.click();
+  const dialog = page.getByRole("dialog", { name: "Ver Taski en tu calendario" });
+  await expect(dialog).toContainText("desde 7 días atrás hasta 60 días adelante");
+  const label = `iPhone · ${testInfo.project.name}`;
+  await dialog.getByLabel("Nombre del dispositivo (opcional)").fill(label);
+  await dialog.getByRole("button", { name: "Crear enlace" }).click();
+  await expect(dialog.getByRole("heading", { name: "Enlace nuevo · se muestra solo esta vez" })).toBeVisible();
+  const webcal = await dialog.getByLabel("Enlace de suscripción").inputValue();
+  expect(webcal).toMatch(/^webcal:\/\/.+\/api\/v1\/calendar\/feeds\/[a-f0-9]{64}\.ics$/);
+  await expect(dialog.getByRole("link", { name: "Abrir en Apple Calendar" })).toHaveAttribute("href", webcal);
+  await expect(dialog.getByRole("link", { name: "Añadir a Google Calendar" })).toHaveAttribute("href", `https://calendar.google.com/calendar/r?cid=${encodeURIComponent(webcal)}`);
+  await expect(dialog.getByRole("region", { name: "Enlaces activos" })).toContainText(label);
+  const path = new URL(webcal.replace(/^webcal:/, "http:")).pathname;
+  const feed = await page.request.get(`${app}${path}`);
+  expect(feed.status()).toBe(200);
+  expect(await feed.text()).toContain("BEGIN:VCALENDAR");
+  await page.screenshot({ path: testInfo.outputPath("calendar-feeds.png") });
+
+  await dialog.getByRole("button", { name: `Revocar ${label}` }).click();
+  await expect(dialog.getByRole("region", { name: "Enlaces activos" })).not.toContainText(label);
+  await expect(dialog.getByRole("heading", { name: "Enlace nuevo · se muestra solo esta vez" })).toBeHidden();
+  expect((await page.request.get(`${app}${path}`)).status()).toBe(404);
+  await dialog.getByRole("button", { name: "Cerrar" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(open).toBeFocused();
+});
