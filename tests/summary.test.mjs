@@ -35,6 +35,7 @@ test("summary aggregates every task per track, independent of list pages", async
   assert.deepEqual(empty.totals, { done: 0, inReview: 0, remaining: 0, total: 0, percent: 0 });
   assert.equal(empty.timezone, "UTC");
   assert.equal(empty.today, day(0));
+  assert.deepEqual([empty.upcoming, empty.overdue], [[], []]);
   assert.deepEqual(empty.tracks.map((track) => [track.id, track.health, track.next]), [["general", "none", null], ["web", "none", null]]);
 
   // Web: 25 tasks so the counts exceed a list page; 20 done, 1 in review, 4 pending.

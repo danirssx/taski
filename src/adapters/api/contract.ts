@@ -13,17 +13,19 @@ const boolean = { type: "boolean" };
 const page = { type: "integer", minimum: 1, maximum: 50, default: 20 };
 const status = { enum: [...statuses] };
 const type = { enum: ["task", "feedback"] };
+const day = { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$" };
+const due = { type: ["string", "null"], description: "YYYY-MM-DD (all day) or YYYY-MM-DDTHH:MM, installation local time (timezone), not UTC; null clears" };
 const patch = object({ find: { ...string, maxLength: 100000 }, replace: { type: "string", maxLength: 100000 } }, ["find", "replace"]);
 const editable = {
   title: { ...string, maxLength: 240, pattern: "\\S" }, description: { type: "string", maxLength: 100000 },
-  status, assigneeId: nullableString, areaId: string, type, highlighted: boolean, prUrl: nullableString,
+  status, assigneeId: nullableString, areaId: string, type, highlighted: boolean, prUrl: nullableString, due,
 };
 const actor = object({ memberId: string, name: string, kind: { enum: ["person", "agent"] }, channel: { enum: ["web", "http", "mcp"] },
   client: string, identityAssurance: { const: "self_selected" }, authorizationRef: string },
   ["memberId", "name", "kind", "channel", "client", "identityAssurance"]);
 const summaryFields = { key: string, title: string, status, assigneeId: nullableString, highlighted: boolean, version: integer };
-const summary = object({ ...summaryFields, areaId: string, type, prUrl: nullableString, createdBy: string }, Object.keys(summaryFields));
-const ticket = object({ ...summary.properties, id: string, url: string, description: { type: "string" },
+const summary = object({ ...summaryFields, due: string, areaId: string, type, prUrl: nullableString, createdBy: string }, Object.keys(summaryFields));
+const ticket = object({ ...summary.properties, due: nullableString, id: string, url: string, description: { type: "string" },
   createdAt: string, updatedAt: string }, Object.keys(summaryFields));
 const receipt = object({ key: string, url: string, version: integer, changed: array(string), commentId: string }, ["key", "url", "version", "changed"]);
 const position = { cursor: string, limit: page };
@@ -49,9 +51,9 @@ export const definitions = [
   { name: "get_project", description: "Read project configuration. Send knownVersion to omit unchanged members and labels.",
     inputSchema: object({ knownVersion: integer }),
     outputSchema: object({ configVersion: integer, notModified: boolean, project, activityCursor: string }, ["configVersion", "notModified", "activityCursor"]) },
-  { name: "list_tickets", description: "List compact summaries. Cursor retains filters. open=true excludes done; query matches code or title. Use work view for UI metadata; fetch detail separately.",
+  { name: "list_tickets", description: "List compact summaries. Cursor retains filters. open=true excludes done; query matches code or title. dueFrom/dueTo (inclusive days) list the calendar; order=due sorts by due. Use work view for UI metadata; fetch detail separately.",
     inputSchema: object({ ...position, status, open: { const: true }, query: { ...string, maxLength: 100 }, assigneeId: nullableString, areaId: string, type,
-      order: { const: "recent" }, view: { enum: ["summary", "work"], default: "summary" } }),
+      dueFrom: day, dueTo: day, order: { enum: ["recent", "due"] }, view: { enum: ["summary", "work"], default: "summary" } }),
     outputSchema: object({ items: array(object({ ...summary.properties, createdAt: string }, summary.required)),
       nextCursor: nullableString, activityCursor: string, omitted: array(string) }, ["items", "nextCursor", "activityCursor", "omitted"]) },
   { name: "get_ticket", description: "Read a ticket and recent comments together. Full content is never silently truncated; page older comments.",
@@ -78,10 +80,10 @@ export const definitions = [
     inputSchema: { ...object({ areaId: string, expectedVersion: planVersion, idempotencyKey: mutation.idempotencyKey, priority, targetDate, label: { ...string, maxLength: 64 }, create: { const: true } },
       ["areaId", "expectedVersion", "idempotencyKey"]), anyOf: [{ required: ["priority"] }, { required: ["targetDate"] }, { required: ["label"] }] },
     outputSchema: object({ areaId: string, version: integer, changed: array(string) }, ["areaId", "version", "changed"]) },
-  { name: "get_summary", description: "Project recap in one call: per track (tasks only) progress, health late|risk|ok|none, days left and next step; totals, open feedback, tasks closed in 7 days. format=text returns only progress-bar text for chat.",
+  { name: "get_summary", description: "Project recap in one call: per track (tasks only) progress, health late|risk|ok|none, days left and next step; totals, open feedback, tasks closed in 7 days, upcoming (due within 14 days) and overdue open tickets. format=text returns only progress-bar text for chat.",
     inputSchema: object({ format: { const: "text" } }),
     outputSchema: object({ today: string, timezone: string, text: string, totals: looseObject, feedbackOpen: count,
-      closedLast7Days: looseObject, tracks: array(looseObject), archived: array(looseObject) }, ["today"]) },
+      closedLast7Days: looseObject, tracks: array(looseObject), archived: array(looseObject), upcoming: array(looseObject), overdue: array(looseObject) }, ["today"]) },
   { name: "list_horizon", description: "List Horizonte docs (future plans, ideas) with excerpt and task counts.",
     inputSchema: object({ status: horizonStatus, areaId: string }), outputSchema: object({ items: array(looseObject) }, ["items"]) },
   { name: "get_horizon", description: "Read a Horizonte doc as markdown (default) or blocks.",
@@ -119,3 +121,20 @@ export const trackStateDefinitions = [
   trackChange("restore_area", "Restore an archived track."),
   trackChange("delete_area", "Delete a track created by mistake. Every active ticket moves to moveTo (another active track) in the same transaction.", { moveTo: string }, ["moveTo"]),
 ];
+
+const calendarTicket = object({ kind: { const: "ticket" }, key: string, title: string, status, type, areaId: string, assigneeId: nullableString,
+  highlighted: boolean, due: string, date: day, time: nullableString, version: integer },
+  ["kind", "key", "title", "status", "type", "areaId", "assigneeId", "highlighted", "due", "date", "time", "version"]);
+const calendarTarget = object({ kind: { const: "track" }, areaId: string, label: string, date: day, version: planVersion },
+  ["kind", "areaId", "label", "date", "version"]);
+/** HTTP read for the web calendar. Agents read the same data with list_tickets (dueFrom/dueTo) and list_areas. */
+export const calendarDefinition = {
+  name: "get_calendar",
+  description: "Tickets with due and track target dates between from and to (inclusive local days, at most 92), plus unfinished tickets due before today. Archived tracks appear only with includeArchived=true. Send If-None-Match with the last ETag to receive 304.",
+  inputSchema: object({ from: day, to: day, areaId: string, includeArchived: boolean }, ["from", "to"]),
+  outputSchema: object({ today: day, timezone: string, from: day, to: day,
+    tracks: array(object({ id: string, label: string, state: { enum: ["active", "archived"] }, tone: { type: "integer", minimum: 0, maximum: 7 },
+      targetDate, version: planVersion }, ["id", "label", "state", "tone", "targetDate", "version"])),
+    items: array({ oneOf: [calendarTicket, calendarTarget] }), overdue: array(calendarTicket), truncated: boolean },
+  ["today", "timezone", "from", "to", "tracks", "items", "overdue", "truncated"]),
+};

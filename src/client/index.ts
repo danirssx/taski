@@ -1,4 +1,4 @@
-import type { ActivityResult, CreateTicket, ListOptions, ListResult, ListView, Mutation, HorizonDocResult, HorizonList, HorizonReceipt, HorizonStatus, ProjectResult, ProjectSummary, SaveHorizon, ProjectSummaryText, Receipt, TicketResult, TicketView, TrackList, TrackReceipt, UpdateTicket, UpdateTrack } from "../contracts/api.ts";
+import type { ActivityResult, Calendar, CalendarQuery, CalendarResponse, CreateTicket, ListOptions, ListResult, ListView, Mutation, HorizonDocResult, HorizonList, HorizonReceipt, HorizonStatus, ProjectResult, ProjectSummary, SaveHorizon, ProjectSummaryText, Receipt, TicketResult, TicketView, TrackList, TrackReceipt, UpdateTicket, UpdateTrack } from "../contracts/api.ts";
 import type { Attachment, AttachmentContentType, AttachmentList } from "../contracts/attachments.ts";
 export type * from "../contracts/api.ts";
 export * from "../contracts/attachments.ts";
@@ -9,7 +9,7 @@ export interface FetchOptions {
 export interface FetchBytesOptions extends Omit<FetchOptions, "body"> {
   body: Uint8Array<ArrayBuffer>;
 }
-interface FetchResult { ok: boolean; status: number; json(): Promise<unknown> }
+interface FetchResult { ok: boolean; status: number; json(): Promise<unknown>; headers?: { get(name: string): string | null } }
 export type FetchLike = (url: string, options: FetchOptions) => Promise<FetchResult>;
 export type FetchBytesLike = (url: string, options: FetchBytesOptions) => Promise<FetchResult>;
 export interface ClientOptions { baseUrl: string; code?: string; memberId?: string; clientName?: string; fetch?: FetchLike; fetchBytes?: FetchBytesLike }
@@ -76,6 +76,14 @@ export class TaskiClient {
   updateHorizon(id: string, input: SaveHorizon & { expectedVersion: number }): Promise<HorizonReceipt> { return this.request(`horizon/${encodeURIComponent(id)}`, "PATCH", input); }
   deleteHorizon(id: string, input: Mutation): Promise<HorizonReceipt> { return this.request(`horizon/${encodeURIComponent(id)}`, "DELETE", input); }
   getSummary(): Promise<ProjectSummary> { return this.request("summary"); }
+  /** Send the last `etag` to receive `notModified: true` while nothing in the range changed. */
+  async getCalendar(query: CalendarQuery, etag?: string): Promise<CalendarResponse> {
+    const options: FetchOptions = { method: "GET", headers: { ...this.#headers, ...(etag ? { "if-none-match": etag } : {}) }, credentials: "include" };
+    const response = await this.#fetch(this.apiUrl(`calendar${this.query(query)}`), options);
+    const received = response.headers?.get("etag") ?? null;
+    if (response.status === 304) return { notModified: true, etag: received ?? etag ?? "" };
+    return { notModified: false, etag: received, calendar: await this.readResponse<Calendar>(response) };
+  }
   getSummaryText(): Promise<ProjectSummaryText> { return this.request(`summary${this.query({ format: "text" })}`); }
   listAreas(): Promise<TrackList> { return this.request("areas"); }
   /** Changes the plan or label; `create: true`, `expectedVersion: 0`, a new areaId and a label create the track. */

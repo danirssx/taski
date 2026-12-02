@@ -110,6 +110,10 @@ Para quitar una tarea o feedback, abre su detalle y pulsa **Eliminar** junto a *
 
 Título, descripción, responsable, estado y área se guardan con la versión consultada; solo se envían los campos editados. Los errores conservan el texto y los reintentos inciertos mantienen la misma solicitud. Un conflicto exige consultar la versión actual y revisar antes de volver a guardar; los campos que no editaste reciben los cambios del servidor. Actualizar detalle pide confirmación antes de descartar un borrador. En escritorio el panel permite seguir usando la lista; en móvil conserva el diálogo completo con Escape y control del foco.
 
+### Fecha de entrega
+
+En el detalle de una tarea, **Entrega** tiene una fecha y una hora opcional. Sin hora, vence todo el día; con hora, a esa hora local de la instalación. **Quitar fecha** la borra y la tarea sale del calendario. Se guarda con **Guardar cambios**, con la misma versión y los mismos conflictos que los demás campos: si otra persona cambió la tarea, **Consultar versión actual y conservar borrador** mantiene la fecha que elegiste. Por ejemplo, elige el 4 de diciembre a las 10:00 y guarda: la fila muestra «vence 4 dic, 10:00». Si el día ya pasó y la tarea no está terminada, la fila dice «venció» en rojo. Ver el [plan del calendario](calendario.md).
+
 ## Conversación y auditoría B7-03
 
 El panel permite comentar y consultar comentarios anteriores de cinco en cinco. La actividad se pagina de diez en diez e identifica persona/agente, canal, fecha y valores antes/después. Actualizar actividad vuelve a consultar el historial; no hay push. Resaltar/quitar resaltado guarda un cambio auditado y no altera el estado de la tarea. La lista muestra subrayado e icono de resaltado con etiqueta accesible.

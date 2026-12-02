@@ -34,14 +34,16 @@ export interface Ticket {
   type: TicketType;
   highlighted: boolean;
   prUrl: string | null;
+  /** Delivery date in the installation's local time: `YYYY-MM-DD` (all day) or `YYYY-MM-DDTHH:MM`. Not a UTC instant. */
+  due: string | null;
   version: number;
   createdBy: string;
   createdAt: string;
   updatedAt: string;
 }
 export type TicketDraft = Omit<Ticket, "number" | "key" | "url">;
-export type TicketSummary = Pick<Ticket, "number" | "key" | "title" | "status" | "assigneeId" | "highlighted" | "version" | "areaId" | "type" | "prUrl" | "createdBy" | "createdAt">;
-export type TicketChanges = Partial<Pick<Ticket, "title" | "description" | "status" | "assigneeId" | "areaId" | "type" | "highlighted" | "prUrl">>;
+export type TicketSummary = Pick<Ticket, "number" | "key" | "title" | "status" | "assigneeId" | "highlighted" | "version" | "areaId" | "type" | "prUrl" | "due" | "createdBy" | "createdAt">;
+export type TicketChanges = Partial<Pick<Ticket, "title" | "description" | "status" | "assigneeId" | "areaId" | "type" | "highlighted" | "prUrl" | "due">>;
 export interface Receipt { key: string; url: string; version: number; changed: string[]; commentId?: string }
 export interface Comment { id: string; ticketId: string; ticketVersion: number; body: string; actor: Actor; createdAt: string }
 export interface Activity { seq: number; ticketId: string; ticketKey: string; ticketVersion: number; actor: Actor; changes: Record<string, unknown>; createdAt: string }
@@ -60,6 +62,18 @@ export function text(value: unknown, field: string, max = 240, empty = false): s
 export function integer(value: unknown, field: string, max = Number.MAX_SAFE_INTEGER): number {
   if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 1 || value > max) throw new TaskiError("INVALID_INPUT", `Invalid ${field}`);
   return value;
+}
+/** True for an existing calendar date; years before 1000 are rejected. */
+export function existingDate(year: number, month: number, day: number): boolean {
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return year >= 1000 && date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+}
+/** `YYYY-MM-DD` (all day) or `YYYY-MM-DDTHH:MM` in the installation's local time, or null to clear it. */
+export function due(value: unknown): string | null {
+  if (value === null) return null;
+  const match = typeof value === "string" ? /^(\d{4})-(\d{2})-(\d{2})(?:T(?:[01]\d|2[0-3]):[0-5]\d)?$/.exec(value) : null;
+  if (match && existingDate(Number(match[1]), Number(match[2]), Number(match[3]))) return value as string;
+  throw new TaskiError("INVALID_INPUT", "Invalid due: expected YYYY-MM-DD or YYYY-MM-DDTHH:MM in the installation's local time, or null");
 }
 export function canonical(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;

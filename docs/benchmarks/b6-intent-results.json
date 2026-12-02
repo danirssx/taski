@@ -20,19 +20,19 @@
       "utf8Bytes": 191
     },
     "summary_read": {
-      "tokensProxy": 82,
-      "utf8Bytes": 325
+      "tokensProxy": 86,
+      "utf8Bytes": 336
     },
     "full_read": {
-      "tokensProxy": 349,
-      "utf8Bytes": 1047
+      "tokensProxy": 351,
+      "utf8Bytes": 1058
     },
     "work_read": {
-      "tokensProxy": 293,
-      "utf8Bytes": 954
+      "tokensProxy": 295,
+      "utf8Bytes": 965
     },
     "ordinary_update_receipt": {
-      "tokensProxy": 73,
+      "tokensProxy": 74,
       "utf8Bytes": 193
     },
     "pr_state_receipt": {
@@ -40,28 +40,28 @@
       "utf8Bytes": 135
     },
     "patch_progress_receipt": {
-      "tokensProxy": 76,
+      "tokensProxy": 74,
       "utf8Bytes": 198
     },
     "activity_pages": {
-      "tokensProxy": 526,
+      "tokensProxy": 525,
       "utf8Bytes": 1491
     },
     "recovery_full_read": {
-      "tokensProxy": 486,
-      "utf8Bytes": 1275
+      "tokensProxy": 484,
+      "utf8Bytes": 1286
     },
     "older_comments": {
-      "tokensProxy": 260,
-      "utf8Bytes": 852
+      "tokensProxy": 262,
+      "utf8Bytes": 863
     },
     "long_create_input": {
       "tokensProxy": 10020,
       "utf8Bytes": 46091
     },
     "long_work_read": {
-      "tokensProxy": 10109,
-      "utf8Bytes": 46379
+      "tokensProxy": 10113,
+      "utf8Bytes": 46390
     },
     "long_patch_input": {
       "tokensProxy": 36,
@@ -72,8 +72,8 @@
       "utf8Bytes": 472
     },
     "long_full_read": {
-      "tokensProxy": 10165,
-      "utf8Bytes": 46474
+      "tokensProxy": 10171,
+      "utf8Bytes": 46485
     }
   },
   "budgetsProxy": {

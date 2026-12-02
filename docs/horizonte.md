@@ -21,7 +21,7 @@ Horizonte reúne lo que el proyecto hará más adelante: ideas, investigaciones 
 - Migración `0010_horizon.sql`: `horizon_docs` (bloques en JSON, versión y borrado lógico) y `horizon_activity`, que es solo de alta.
 - Dominio `src/domain/horizon.ts`: validación de bloques, conversión Markdown ↔ bloques y resumen para listas.
 - `HorizonService`: crear y editar con versión y clave idempotente; personas y agentes pueden. Solo una persona elimina.
-- HTTP `/api/v1/horizon` y MCP `list_horizon`, `get_horizon` y `save_horizon`. El presupuesto proxy del catálogo MCP sube de 4000 a 4500 tokens.
+- HTTP `/api/v1/horizon` y MCP `list_horizon`, `get_horizon` y `save_horizon`. El presupuesto proxy del catálogo MCP sube de 4000 a 4500 tokens (después, 4800 con el [calendario](calendario.md)).
 
 ## H2 · Sección en la web
 

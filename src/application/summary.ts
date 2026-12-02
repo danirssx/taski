@@ -3,6 +3,7 @@ import { daysBetween, localDate, percent, progressText, trackHealth } from "../d
 import type { TrackHealth } from "../domain/summary.ts";
 import type { TicketStatus, TicketType } from "../domain/ticket.ts";
 import type { AreaPlanService } from "./areas.ts";
+import type { AgendaEntry, CalendarService } from "./calendar.ts";
 import type { Runtime } from "./tickets.ts";
 
 export interface StatusCount { areaId: string; type: TicketType; status: TicketStatus; count: number }
@@ -32,6 +33,10 @@ export interface Summary {
   tracks: TrackSummary[];
   /** Archived tracks, with their progress, outside totals, reminders and the chat text. */
   archived: TrackSummary[];
+  /** Unfinished tickets of active tracks due in the next 14 days (today included), earliest first, at most ten. */
+  upcoming: AgendaEntry[];
+  /** Unfinished tickets of active tracks due before today, oldest first, at most ten. */
+  overdue: AgendaEntry[];
   text: string;
 }
 
@@ -43,8 +48,9 @@ export class SummaryService {
   readonly areas: AreaPlanService;
   readonly context: SummaryContext;
   readonly runtime: Runtime;
-  constructor(repository: SummaryRepository, areas: AreaPlanService, context: SummaryContext, runtime: Runtime) {
-    this.repository = repository; this.areas = areas; this.context = context; this.runtime = runtime;
+  readonly calendar: CalendarService | undefined;
+  constructor(repository: SummaryRepository, areas: AreaPlanService, context: SummaryContext, runtime: Runtime, calendar?: CalendarService) {
+    this.repository = repository; this.areas = areas; this.context = context; this.runtime = runtime; this.calendar = calendar;
   }
 
   async summary(): Promise<Summary> {
@@ -83,8 +89,9 @@ export class SummaryService {
     const heading = `${this.context.project.name} · ${new Intl.DateTimeFormat("es", { weekday: "short", day: "numeric", month: "short", timeZone: timezone }).format(new Date(now)).replace(/[.,]/g, "")}`;
     const activeIds = new Set(tracks.map((track) => track.id));
     const recent = closed.filter((item) => activeIds.has(item.areaId));
+    const agenda = this.calendar ? await this.calendar.agenda([...activeIds], today) : { upcoming: [], overdue: [] };
     return { today, timezone, totals, feedbackOpen,
       closedLast7Days: { count: recent.length, items: recent.slice(0, recentItems) },
-      tracks, archived, text: progressText(heading, tracks, totals) };
+      tracks, archived, ...agenda, text: progressText(heading, tracks, totals) };
   }
 }

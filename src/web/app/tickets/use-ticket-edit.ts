@@ -5,7 +5,7 @@ import { mutationKey } from "../shared/mutation-key.ts";
 
 export interface Draft { edits: Edits; changes: Edits; version: number; pending?: UpdateTicket }
 const editable = (result: TicketResult<"full">): Edits => {
-  const t = result.ticket; return { title: t.title, description: t.description, status: t.status, assigneeId: t.assigneeId, areaId: t.areaId, prUrl: t.prUrl };
+  const t = result.ticket; return { title: t.title, description: t.description, status: t.status, assigneeId: t.assigneeId, areaId: t.areaId, prUrl: t.prUrl, due: t.due };
 };
 export function useTicketEdit({ initial, client, drafts, onSaved }: {
   initial: TicketResult<"full">; client: TaskiClient; drafts: Map<string, Draft>;

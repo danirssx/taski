@@ -8,7 +8,7 @@ function ticket(row: Row): Ticket {
     prefix: row.prefix as string, baseUrl: row.base_url as string, title: row.title as string,
     description: row.description as string, status: row.status as Ticket["status"], assigneeId: row.assignee_id as string | null,
     areaId: row.area_id as string, type: row.type as Ticket["type"], highlighted: Number(row.highlighted) === 1,
-    prUrl: row.pr_url as string | null, version: row.version as number, createdBy: row.created_by as string,
+    prUrl: row.pr_url as string | null, due: (row.due ?? null) as string | null, version: row.version as number, createdBy: row.created_by as string,
     createdAt: row.created_at as string, updatedAt: row.updated_at as string };
 }
 export function auditActor(actor: Actor): string {
@@ -43,15 +43,25 @@ export class D1TicketRepository implements TicketRepository {
 
   async list(query: ListQuery): Promise<TicketSummary[]> {
     const recent = query.order === "recent";
+    const byDue = query.order === "due";
     const where = ["deleted_at IS NULL"];
     const values: (string | number | null)[] = [];
-    if (!recent) {
+    if (byDue) {
+      where.push("due IS NOT NULL");
+      if (query.afterDue !== undefined) {
+        where.push("(due, number) > (?, ?)");
+        values.push(query.afterDue, query.afterNumber);
+      }
+    } else if (!recent) {
       where.push("number > ?");
       values.push(query.afterNumber);
     } else if (query.afterCreatedAt !== undefined) {
       where.push("(created_at, number) < (?, ?)");
       values.push(query.afterCreatedAt, query.afterNumber);
     }
+    // `YYYY-MM-DD` sorts before `YYYY-MM-DDTHH:MM`, so string bounds select whole local days.
+    if (query.dueFrom !== undefined) { where.push("due >= ?"); values.push(query.dueFrom); }
+    if (query.dueBefore !== undefined) { where.push("due < ?"); values.push(query.dueBefore); }
     for (const [key, column] of [["status", "status"], ["assigneeId", "assignee_id"], ["areaId", "area_id"], ["type", "type"]] as const) {
       if (query[key] !== undefined) { where.push(`${column} IS ?`); values.push(query[key]!); }
     }
@@ -62,13 +72,14 @@ export class D1TicketRepository implements TicketRepository {
       where.push("(title LIKE ? ESCAPE '\\' OR key LIKE ? ESCAPE '\\')");
       values.push(pattern, pattern);
     }
-    const order = recent ? "created_at DESC, number DESC" : "number";
-    const { results } = await this.db.prepare(`SELECT number,key,title,status,assignee_id,area_id,type,highlighted,pr_url,version,created_by,created_at
+    const order = recent ? "created_at DESC, number DESC" : byDue ? "due, number" : "number";
+    const { results } = await this.db.prepare(`SELECT number,key,title,status,assignee_id,area_id,type,highlighted,pr_url,due,version,created_by,created_at
       FROM tickets WHERE ${where.join(" AND ")} ORDER BY ${order} LIMIT ?`)
       .bind(...values, query.limit).all<Row>();
     return results.map((row) => ({ number: row.number as number, key: row.key as string, title: row.title as string,
       status: row.status as Ticket["status"], assigneeId: row.assignee_id as string | null, areaId: row.area_id as string,
-      type: row.type as Ticket["type"], highlighted: Number(row.highlighted) === 1, prUrl: row.pr_url as string | null, version: row.version as number,
+      type: row.type as Ticket["type"], highlighted: Number(row.highlighted) === 1, prUrl: row.pr_url as string | null,
+      due: (row.due ?? null) as string | null, version: row.version as number,
       createdBy: row.created_by as string, createdAt: row.created_at as string }));
   }
 
@@ -87,16 +98,16 @@ export class D1TicketRepository implements TicketRepository {
     const statements = [this.db.prepare("INSERT INTO mutation_receipts(actor_id,operation,idempotency_key,fingerprint,created_at) VALUES(?,?,?,?,?)")
       .bind(...scope, m.fingerprint, m.at)];
     if (m.create) {
-      statements.push(this.db.prepare(`INSERT INTO tickets(id,prefix,base_url,title,description,status,assignee_id,area_id,type,highlighted,pr_url,version,created_by,created_at,updated_at)
-        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(t.id, t.prefix, t.baseUrl, t.title, t.description, t.status,
-        t.assigneeId, t.areaId, t.type, Number(t.highlighted), t.prUrl, t.version, t.createdBy, t.createdAt, t.updatedAt));
+      statements.push(this.db.prepare(`INSERT INTO tickets(id,prefix,base_url,title,description,status,assignee_id,area_id,type,highlighted,pr_url,due,version,created_by,created_at,updated_at)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(t.id, t.prefix, t.baseUrl, t.title, t.description, t.status,
+        t.assigneeId, t.areaId, t.type, Number(t.highlighted), t.prUrl, t.due, t.version, t.createdBy, t.createdAt, t.updatedAt));
     } else if (m.deleted) {
       statements.push(this.db.prepare("UPDATE tickets SET deleted_at=?,version=?,updated_at=? WHERE id=?")
         .bind(m.at, t.version, t.updatedAt, t.id));
     } else {
       // The SQL guard rejects stale versions inside this transaction, even after a concurrent read.
-      statements.push(this.db.prepare(`UPDATE tickets SET title=?,description=?,status=?,assignee_id=?,area_id=?,type=?,highlighted=?,pr_url=?,version=?,updated_at=? WHERE id=?`)
-        .bind(t.title, t.description, t.status, t.assigneeId, t.areaId, t.type, Number(t.highlighted), t.prUrl,
+      statements.push(this.db.prepare(`UPDATE tickets SET title=?,description=?,status=?,assignee_id=?,area_id=?,type=?,highlighted=?,pr_url=?,due=?,version=?,updated_at=? WHERE id=?`)
+        .bind(t.title, t.description, t.status, t.assigneeId, t.areaId, t.type, Number(t.highlighted), t.prUrl, t.due,
           t.version, t.updatedAt, t.id));
     }
     if (m.comment) statements.push(this.db.prepare("INSERT INTO comments(id,ticket_id,ticket_version,body,actor,created_at) VALUES(?,?,?,?,?,?)")

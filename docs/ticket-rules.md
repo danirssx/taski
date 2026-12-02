@@ -10,6 +10,8 @@ Convertir feedback a tarea y resaltar no cambian ID, código, URL o conversació
 
 Un miembro con sesión web puede eliminar una tarea o feedback de las vistas del equipo. El borrado exige la versión consultada y genera un evento de actividad del proyecto con `deleted: { before: false, after: true }`. El historial y los datos se conservan para auditoría. Los comentarios siguen siendo de solo alta.
 
+La fecha de entrega `due` es opcional: `YYYY-MM-DD` (todo el día) o `YYYY-MM-DDTHH:MM`, en la hora local de la instalación, nunca un instante UTC. El dominio rechaza fechas inexistentes, como el 29 de febrero de un año no bisiesto, y horas fuera de 00:00–23:59. `null` la quita. Cambiarla es una edición más, con versión, clave idempotente y auditoría; también pueden hacerlo los agentes. Ver [fecha de entrega](api.md#fecha-de-entrega).
+
 Errores estables: INVALID_INPUT, UNKNOWN_MEMBER, UNKNOWN_AREA, NOT_FOUND, REVIEW_REQUIRED, PATCH_CONFLICT, EMPTY_UPDATE, VERSION_CONFLICT e IDEMPOTENCY_CONFLICT. El receptor debe releer ante conflicto y conservar texto sin guardar; no incrementar a ciegas la versión. La clave idempotente se consulta antes de rechazar una versión vieja en un reintento idéntico.
 
 El puerto de commit está implementado por [D1 con auditoría atómica](audit.md), y las [carreras/reintentos](retries.md) se prueban sobre D1 emulado. No se exponen escrituras HTTP/MCP hasta completar esos adaptadores y acceso en B4–B6.
