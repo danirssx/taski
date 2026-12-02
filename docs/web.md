@@ -72,6 +72,27 @@ Un documento tiene dirección propia, `/horizonte/<id>`, que se puede recargar o
 
 Los cambios se guardan solos con la versión que abriste; el estado de guardado aparece arriba. Si se pierde la respuesta, Taski reintenta el mismo cambio. Si otra persona o un agente guardó antes, conservas tu texto y eliges **Guardar mi versión encima** o **Descartar mis cambios**. **Copiar Markdown** copia el documento entero y **Eliminar** lo quita tras confirmar; el historial se conserva. Los documentos también aparecen en [Ir a…](#ir-a) al buscar por título.
 
+## Calendario
+
+**Calendario**, en la navegación o al escribir "cal" en [Ir a…](#ir-a), muestra las tareas con [fecha de entrega](#fecha-de-entrega) y las fechas meta de los tracks. Su dirección es `/calendario?vista=mes|semana|agenda&fecha=YYYY-MM-DD`; se puede recargar y compartir, y **Atrás** vuelve a la vista anterior. "Hoy" es el de la [zona horaria de la instalación](configuration.md#campos-del-esquema-1), no el del dispositivo. Ver el [plan](calendario.md).
+
+- **Mes** (inicial en escritorio): seis semanas desde el lunes. Cada día muestra hasta tres entradas con su hora, el código del track (por ejemplo `WEB`) y el título; las fechas meta llevan ◆ y borde discontinuo, las atrasadas van en rojo y las terminadas, tachadas. A la derecha, el día seleccionado con el track de cada entrada, **Atrasado · N** y **Fechas meta de tracks**.
+- **Semana**: una fila **Todo el día** y debajo las entradas con hora, en orden.
+- **Agenda** (inicial en el teléfono): **Atrasado**, **Hoy**, **Esta semana** y **Más adelante**, con el botón **Nueva tarea** abajo a la derecha.
+- **Tracks visibles**: cada track tiene un color fijo según su orden, siempre junto a su nombre. Pulsar un track lo oculta; la elección se guarda en este navegador. **Mostrar todos** la deshace.
+
+Un clic en una tarea abre su panel; en una fecha meta, la vista del track. Para cambiar una fecha:
+
+- **Arrastra** la entrada a otro día; en pantallas táctiles, mantenla pulsada un momento antes de moverla. Conserva la hora: una entrega del jueves a las 10:00 pasa al viernes a las 10:00. El aviso «… pasó al viernes 4 dic, 10:00» ofrece **Deshacer**.
+- Con el teclado, enfoca la entrada en el panel del día y pulsa **Alt + ←/→** para moverla un día o **Alt + ↑/↓** para una semana.
+- **Cambiar fecha…** abre un selector de fecha y hora, con **Quitar fecha**. En la agenda el botón se llama **Fecha…**.
+
+Cada cambio usa la versión que se ve en pantalla. Si otra persona o un agente cambió la tarea mientras la movías, vuelve a su sitio, el calendario se recarga y el aviso dice «… cambió mientras lo movías».
+
+**Nueva tarea** (o **Nueva tarea el 4 dic** en el panel del día) pide título, track y una hora opcional, y crea la tarea en el día seleccionado. Solo ofrece tracks activos; si alguien archivó el track mientras tanto, pide elegir otro.
+
+Atajos con el foco fuera de un campo de texto: `T` hoy, `M`, `S` y `A` cambian de vista, las flechas recorren los días (Inicio y Fin van al principio y al final de la semana; RePág y AvPág, al mes anterior y al siguiente), Enter lleva al panel del día y `N` crea una tarea en el día enfocado. El calendario se vuelve a consultar al volver a la pestaña; si nada cambió, el servidor responde 304 y no se descarga de nuevo.
+
 ## Espacio de trabajo
 
 La app conectada sigue la [dirección visual v3](design-direction.md). La navegación usa una barra lateral en escritorio y pestañas en móvil. La búsqueda y el filtro comparten una barra y la captura de tareas se hace en una línea. Por defecto, las áreas de la instalación aparecen como secciones con su cantidad de entradas cargadas y cada fila muestra su estado. **Agrupar por** permite cambiar a secciones por estado. **Terminado** empieza plegado en ambas vistas. El detalle abre a la derecha en escritorio y ocupa la pantalla en móvil.

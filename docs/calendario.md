@@ -6,8 +6,8 @@ Plan para ver en un calendario lo que vence: la fecha de entrega de cada ticket 
 | --- | --- |
 | C1 · Fecha de entrega en tickets | Implementado: campo `due` en la [API](api.md#fecha-de-entrega), el [MCP](mcp.md#catorce-herramientas) y el [cliente](client.md); campo **Entrega** e insignia «vence» en la [web](web.md#fecha-de-entrega) |
 | C2 · Núcleo y API de calendario | Implementado: [`GET /api/v1/calendar`](api.md#calendario) con ETag, `dueFrom`/`dueTo`/`order: "due"` en `list_tickets` y `upcoming`/`overdue` en `get_summary` |
-| C3 · Vista Calendario | Pendiente |
-| C4 · Reprogramar y crear | Pendiente |
+| C3 · Vista Calendario | Implementado: mes, semana y agenda en `/calendario`, filtros por track y teclado; ver [web](web.md#calendario) |
+| C4 · Reprogramar y crear | Implementado: arrastrar conservando la hora, `Alt` + flechas, «Cambiar fecha…», Deshacer, conflictos de versión y crear en un día |
 | C5 · Suscripción ICS y token de dispositivo | Pendiente |
 | C6 · Validación y entrega | Pendiente |
 
@@ -60,12 +60,12 @@ La web usa además `GET /api/v1/calendar`, una sola lectura con tickets, fechas 
 
 - Ruta `/calendario?vista=mes|semana|agenda&fecha=YYYY-MM-DD`, entrada en la navegación y en ⌘K.
 - Mes con panel del día, atrasados y fechas meta; semana con fila de todo el día y entradas con hora; agenda (vista inicial en el teléfono) con Atrasado, Hoy, Esta semana y Más adelante.
-- Filtros por track guardados en el navegador. Un clic en una tarea abre su panel; en una fecha meta, la vista del track.
+- Filtros por track guardados en el navegador. Un clic en una tarea abre su panel; en una fecha meta, la vista del track. El color de cada track depende de su orden (8 tonos, claro y oscuro) y siempre va con su nombre o su código.
 - Teclado según el patrón *grid* de WAI-ARIA: flechas, Inicio/Fin, RePág/AvPág, `T`, `M`/`S`/`A` y Enter.
 
 ## C4 · Reprogramar y crear
 
-- Arrastrar con eventos de puntero (también en iOS). El cambio es optimista, envía `expectedVersion` y una clave idempotente, y conserva la hora al cambiar de día. Ante `VERSION_CONFLICT` se revierte, se recarga y aparece «Cambió mientras lo movías».
+- Arrastrar con eventos de puntero (en pantallas táctiles, tras mantener pulsado). El cambio es optimista, envía `expectedVersion` y una clave idempotente, y conserva la hora al cambiar de día. Ante `VERSION_CONFLICT` se revierte, se recarga y aparece «Cambió mientras lo movías».
 - Alternativa con teclado: `Alt`+←/→ mueve un día y `Alt`+↑/↓ una semana; el menú «Cambiar fecha…» abre un selector.
 - Crear con «+» o `N` sobre un día: título, track y hora opcional.
 

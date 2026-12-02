@@ -3,6 +3,7 @@
 @import "./summary/summary.css";
 @import "./workspace/go-to.css";
 @import "./horizon/horizon.css";
+@import "./calendar/calendar.css";
 @import "./workspace/workspace-mobile.css";
 @import "./tickets/ticket-panel.css";
 @import "./tickets/ticket-attachments.css";

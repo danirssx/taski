@@ -77,7 +77,7 @@ try {
       if (url.origin !== origin) { response.writeHead(400); response.end(); return; }
       if (lan && url.pathname !== "/health" && !url.pathname.startsWith("/api/v1/")) {
         if (request.method !== "GET") { response.writeHead(405, { allow: "GET" }); response.end(); return; }
-        const file = url.pathname === "/" || /^\/t\/[A-Za-z0-9_-]+$/.test(url.pathname)
+        const file = url.pathname === "/" || url.pathname === "/calendario" || /^\/t\/[A-Za-z0-9_-]+$/.test(url.pathname)
           ? { body: index, contentType: "text/html; charset=utf-8" } : assets.get(url.pathname);
         if (!file) { response.writeHead(404); response.end(); return; }
         response.writeHead(200, { "content-type": file.contentType, "cache-control": "no-store" }); response.end(file.body); return;
