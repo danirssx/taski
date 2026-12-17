@@ -94,7 +94,7 @@ export const definitions = [
     outputSchema: object({ id: string, version: integer, changed: array(string) }, ["id", "version", "changed"]) },
 ] satisfies { name: OperationName; description: string; inputSchema: ReturnType<typeof object> & { anyOf?: unknown[] }; outputSchema: ReturnType<typeof object> }[];
 
-export const serverInstructions = "One project per installation. Reuse configVersion and activity cursors. Lists are summaries; fetch needed detail. Mutations are version checked, audited and idempotent. Agents normally finish in review. Errors are explicit; never claim a failed write was saved.";
+export const serverInstructions = "One project per installation. Reuse configVersion and activity cursors. Lists are summaries; fetch needed detail. Mutations are version checked, audited and idempotent. Agents normally finish in review. Errors are explicit; never claim a failed write was saved. Tickets can carry screenshots: list_attachments and get_attachment show them; create_image_upload attaches one.";
 
 export const deleteTicketDefinition = {
   name: "delete_ticket",

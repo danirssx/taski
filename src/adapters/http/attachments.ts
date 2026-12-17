@@ -7,7 +7,8 @@ import { runtime } from "../worker/runtime.ts";
 import { boundedBody } from "./body.ts";
 
 const privateHeaders = { "cache-control": "private, no-store" };
-const attachmentId = /^[0-9a-f]{32}$/;
+export const attachmentId = /^[0-9a-f]{32}$/;
+const uploadToken = /^[a-f0-9]{64}$/;
 
 function identifyImage(bytes: Uint8Array): AttachmentContentType | undefined {
   if (bytes.length >= 12 && String.fromCharCode(...bytes.subarray(4, 8)) === "ftyp") return "audio/mp4";
@@ -21,15 +22,26 @@ function identifyImage(bytes: Uint8Array): AttachmentContentType | undefined {
       && ["VP8 ", "VP8L", "VP8X"].includes(String.fromCharCode(...bytes.subarray(12, 16)))) return "image/webp";
 }
 
-async function readImage(request: Request) {
-  const contentType = request.headers.get("content-type")?.toLowerCase();
+/** Validates a file name the same way for the web, the API and MCP upload links. */
+export function attachmentName(value: unknown): string {
+  const name = text(value, "filename", 180);
+  if (/[\u0000-\u001f\u007f/\\]/.test(name)) throw new TaskiError("INVALID_INPUT", "Invalid filename");
+  return name;
+}
+
+async function readImage(request: Request, declared?: { name: string; contentType: AttachmentContentType }) {
+  // A link already fixes the type; the bytes must still match it. Plain `curl --data-binary` sends a form type, so ignore the header.
+  const contentType = declared ? declared.contentType : request.headers.get("content-type")?.toLowerCase();
   if (!attachmentContentTypes.some((type) => type === contentType)) throw new TaskiError("UNSUPPORTED_IMAGE");
   if (Number(request.headers.get("content-length")) > maxAttachmentBytes) throw new TaskiError("PAYLOAD_TOO_LARGE");
-  let decodedName: string;
-  try { decodedName = decodeURIComponent(request.headers.get("x-taski-filename") ?? ""); }
-  catch { throw new TaskiError("INVALID_INPUT", "Invalid filename encoding"); }
-  const name = text(decodedName, "filename", 180);
-  if (/[\u0000-\u001f\u007f/\\]/.test(name)) throw new TaskiError("INVALID_INPUT", "Invalid filename");
+  let name: string;
+  if (declared) name = declared.name;
+  else {
+    let decodedName: string;
+    try { decodedName = decodeURIComponent(request.headers.get("x-taski-filename") ?? ""); }
+    catch { throw new TaskiError("INVALID_INPUT", "Invalid filename encoding"); }
+    name = attachmentName(decodedName);
+  }
   if (!request.body) throw new TaskiError("INVALID_INPUT", "Image body is required");
   const bytes = await boundedBody(request.body, maxAttachmentBytes);
   const detected = identifyImage(bytes);
@@ -39,8 +51,9 @@ async function readImage(request: Request) {
   return { bytes, name, contentType: detected, size: bytes.byteLength, digest };
 }
 
-async function upload(request: Request, db: D1Attachments, bucket: R2Bucket, ticket: Ticket, id: string, actor: Actor, objectKey: string) {
-  const image = await readImage(request);
+async function upload(request: Request, db: D1Attachments, bucket: R2Bucket, ticket: Pick<Ticket, "id">, id: string, actor: Actor,
+  objectKey: string, declared?: { name: string; contentType: AttachmentContentType }) {
+  const image = await readImage(request, declared);
   const now = Date.now();
   await db.reserve(ticket.id, id, image, actor, now);
   const row = await db.find(ticket.id, id);
@@ -97,4 +110,25 @@ export async function attachments(request: Request, db: D1Attachments, bucket: R
     "content-disposition": `inline; filename*=UTF-8''${encodeURIComponent(row.name).replace(/['()*]/g, (character) =>
       `%${character.charCodeAt(0).toString(16).toUpperCase()}`)}`,
   } });
+}
+
+/** `/api/v1/uploads/<token>`, with no session: the link minted by create_image_upload is the credential. */
+export function uploadLinkToken(pathname: string): string | undefined {
+  return /^\/api\/v1\/uploads\/([^/]+)$/.exec(pathname)?.[1];
+}
+
+/**
+ * Receives the bytes for an MCP upload link. The link fixes ticket, attachment id, name, type and uploader, so a retry
+ * with the same link is the same idempotent PUT as the API's. Unknown, expired or revoked links answer 404.
+ */
+export async function uploadThroughLink(request: Request, token: string, db: D1Attachments, bucket: R2Bucket | undefined,
+  fingerprint: string, currentTicketId: (key: string) => Promise<string>): Promise<Response> {
+  if (request.method !== "PUT") return new Response(null, { status: 405, headers: { allow: "PUT" } });
+  if (!uploadToken.test(token)) throw new TaskiError("NOT_FOUND");
+  if (!bucket) throw new TaskiError("ATTACHMENTS_DISABLED");
+  const link = await db.findLink(await runtime.hash(`upload:${token}`), fingerprint, Date.now());
+  if (!link) throw new TaskiError("NOT_FOUND");
+  if (await currentTicketId(link.ticketKey) !== link.ticketId) throw new TaskiError("NOT_FOUND");
+  return upload(request, db, bucket, { id: link.ticketId }, link.attachmentId, link.actor,
+    `ticket-images/${link.ticketId}/${link.attachmentId}`, { name: link.name, contentType: link.contentType });
 }

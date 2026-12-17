@@ -3,6 +3,7 @@ import { before, after, test } from "node:test";
 import { createTestHarness } from "wrangler";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { operationNames } from "../src/adapters/api/operations.ts";
+import { attachmentToolNames } from "../src/adapters/mcp/attachments.ts";
 import { mcp } from "../src/adapters/mcp/server.ts";
 import { installation } from "../src/config/index.ts";
 
@@ -27,9 +28,9 @@ test("MCP discovery and execution use persistent core for legacy and modern prot
   for (const mode of ["legacy", { pin: "2026-07-28" }]) {
     const client = await connect(mode);
     const { tools } = await client.listTools();
-    assert.deepEqual(tools.map((t) => t.name), [...operationNames]);
+    assert.deepEqual(tools.map((t) => t.name), [...operationNames, ...attachmentToolNames]);
     assert(tools.every((t) => t.inputSchema.type === "object" && t.outputSchema.type === "object"));
-    assert(tools.every((t) => t.annotations.idempotentHint && !t.annotations.openWorldHint));
+    assert(tools.every((t) => (t.annotations.idempotentHint || t.name === "create_image_upload") && !t.annotations.openWorldHint));
     assert.match(client.getInstructions(), /review/);
     const project = payload(await client.callTool({ name: "get_project", arguments: {} }));
     assert.equal(project.project.members.length, 3);

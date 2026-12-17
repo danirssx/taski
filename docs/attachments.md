@@ -14,6 +14,10 @@ Al eliminar el ticket, Taski cierra el acceso a sus adjuntos y conserva los arch
 
 El navegador necesita acceso al selector de archivos. Para una foto HEIC, exporta primero una copia JPEG o PNG. La API verifica tamaño, firma de formato y tipo declarado. La grabación elige un formato compatible con el navegador y el audio se reproduce en el detalle del ticket.
 
+## Usar desde un agente
+
+Un agente conectado por MCP adjunta una captura con `create_image_upload` y sube el archivo con un `PUT` al enlace que recibe, sin el código del equipo. Con `list_attachments` y `get_attachment`, el siguiente agente que tome el ticket ve las capturas. Detalle en [capturas en los tickets](mcp.md#capturas-en-los-tickets).
+
 ## Activar por instalación
 
 `npm run db:migrate` aplica la migración de metadatos. En desarrollo, Wrangler crea el bucket local de ejemplo y la web usa el mismo flujo que la instalación alojada.
@@ -37,6 +41,7 @@ Todas las rutas requieren sesión de equipo o autenticación HTTP por cabeceras 
 | `GET /api/v1/tickets/{key}/attachments` | `{enabled, items}` con metadatos y `canRemove`. Solo incluye adjuntos confirmados y activos. |
 | `PUT /api/v1/tickets/{key}/attachments/{id}` | Envía bytes con el tipo MIME y el nombre codificado de la imagen en `X-Taski-Filename`. Devuelve los metadatos confirmados. |
 | `GET /api/v1/tickets/{key}/attachments/{id}` | Original privado en el tipo MIME confirmado. |
+| `PUT /api/v1/uploads/{token}` | Sube los bytes por un enlace de `create_image_upload`, sin sesión ni cabeceras. El enlace fija ticket, ID, nombre y tipo. |
 | `DELETE /api/v1/tickets/{key}/attachments/{id}` | Retira la imagen, registra la acción y borra el archivo. Solo el autor del adjunto puede hacerlo. Devuelve 204 y se puede reintentar. |
 
 Genera `id` como 32 caracteres hexadecimales minúsculos aleatorios. Para reintentar un PUT conserva el ID, el autor, el nombre, el contenido y el tipo. Reutilizar el ID con otros datos devuelve conflicto. Un adjunto retirado no se puede volver a publicar con su ID. El tamaño excesivo devuelve 413 y el formato incompatible devuelve 415.

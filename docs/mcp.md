@@ -119,6 +119,28 @@ Para mover una tarea al viernes a las 10:00, `update_ticket` con `{"key":"DEMO-0
 
 Consulta en la [API](api.md) las vistas, cursores, campos omitidos y recuperación incremental compartidos. Los límites de texto y las [reglas del núcleo](ticket-rules.md) también se aplican aquí. El cuerpo MCP admite hasta 1 MiB; no se trunca contenido para reducir su coste.
 
+## Capturas en los tickets
+
+Tres herramientas más, solo de MCP, dejan a un agente adjuntar capturas y verlas: la web y la API ya mueven los bytes directamente ([imágenes y notas de voz](attachments.md)). Un agente no puede meter un archivo en los argumentos de una herramienta sin escribirlo entero como texto. Por eso la subida tiene dos pasos: la herramienta da un enlace y el agente sube el archivo con su propio cliente HTTP.
+
+| Herramienta | Entrada y resultado |
+| --- | --- |
+| `create_image_upload` | `key`, `filename` y `contentType` opcional (si falta, se deduce de `.png`, `.jpg` o `.webp`). Devuelve `uploadUrl`, `attachmentId`, `expiresAt` (15 minutos) y un `command` de ejemplo con `curl`. El enlace sirve para un solo ticket, un solo adjunto, ese nombre y ese tipo. |
+| `list_attachments` | `key`; metadatos de las imágenes y notas de voz confirmadas del ticket. |
+| `get_attachment` | `key` e `id`; devuelve la imagen como contenido `image` de MCP, que el agente puede ver, o la nota de voz como `audio`. |
+
+El `PUT` al enlace no lleva el código del equipo ni cabeceras: el enlace es la credencial, igual que un enlace de [calendario](calendario.md). Solo se guarda el hash del token. Al rotar el código del equipo los enlaces dejan de valer; un enlace vencido, desconocido o de un ticket eliminado responde 404. Los bytes deben coincidir con el tipo del enlace (415 si no). Repetir el mismo `PUT` es seguro, y enviar otros bytes por el mismo enlace da conflicto. El adjunto queda auditado a nombre del agente que pidió el enlace y aparece en la web como cualquier otra imagen.
+
+Ejemplo con datos ficticios:
+
+```json
+{"key":"DEMO-001","filename":"captura-footer.png"}
+```
+
+```sh
+curl --fail-with-body -X PUT --data-binary @captura-footer.png 'https://taski.example.com/api/v1/uploads/<token>'
+```
+
 ## Resultados y errores
 
 Una operación correcta devuelve `{content: [], structuredContent: resultado}`: el JSON completo se transporta una sola vez. El cliente debe consumir `structuredContent`. La [especificación MCP](https://modelcontextprotocol.io/specification/2026-07-28/server/tools#structured-content) recomienda duplicarlo en texto para compatibilidad con clientes antiguos; esta implementación evita esa duplicación explícitamente. Codex CLI 0.167.2 y Claude Code 2.1.327 hicieron visible el resultado al agente en los [recorridos comprobados](verification/b6-agents.md). Un host que solo muestre `content` no es compatible; otras versiones requieren su propia verificación.
@@ -129,7 +151,7 @@ El SDK responde los errores de protocolo/esquema según MCP. Antes del transport
 
 ## Evidencia y reproducción
 
-`npm run check` ejecuta descubrimiento y las catorce herramientas con SDK cliente/servidor 2.4.0 sobre Worker/D1 emulado, en modo legacy y `2026-07-28`. Comprueba lectura cruzada HTTP/MCP, asignación, comentarios, PR, revisión, esquemas inválidos, límites, reintentos, conflictos y rollback de un fallo de auditoría. El Host rechazado se prueba directamente en la frontera porque el harness reescribe esa cabecera.
+`npm run check` ejecuta descubrimiento, las catorce herramientas y las tres de capturas con SDK cliente/servidor 2.4.0 sobre Worker/D1 emulado, en modo legacy y `2026-07-28`. Comprueba lectura cruzada HTTP/MCP, asignación, comentarios, PR, revisión, esquemas inválidos, límites, reintentos, conflictos y rollback de un fallo de auditoría. El Host rechazado se prueba directamente en la frontera porque el harness reescribe esa cabecera.
 
 Para medir catálogo y respuestas recibidos por el SDK, instala también el entorno Python del [experimento B0](../experiments/b0/README.md) y ejecuta:
 

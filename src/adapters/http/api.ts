@@ -16,7 +16,7 @@ import type { AccessEnvironment } from "../access/team-access.ts";
 import type { InstallationConfig } from "../../config/types.ts";
 import { runtime } from "../worker/runtime.ts";
 import { errorResponse, jsonBody } from "./body.ts";
-import { attachments } from "./attachments.ts";
+import { attachments, uploadLinkToken, uploadThroughLink } from "./attachments.ts";
 import { D1Attachments } from "../storage/d1-attachments.ts";
 import { feedSettings, feedToken, publicFeed } from "./calendar-feeds.ts";
 
@@ -31,6 +31,12 @@ export async function api(request: Request, env: AccessEnvironment & { ATTACHMEN
     if (link) {
       const calendar = new CalendarService(new D1CalendarRepository(env.DB), areas, config, runtime);
       return await publicFeed(request, link, env.DB, config, calendar, await access.fingerprint(), () => tickets.repository.initialize(config.project));
+    }
+    // An MCP upload link is its own credential: the agent sends the bytes with a plain PUT, without the team code.
+    const upload = uploadLinkToken(url.pathname);
+    if (upload !== undefined) {
+      return await uploadThroughLink(request, upload, new D1Attachments(env.DB), env.ATTACHMENTS, await access.fingerprint(),
+        async (key) => (await tickets.get(key)).id);
     }
     const actor = await access.authenticate(request, "http");
     const parts = url.pathname.split("/").filter(Boolean).map(decodeURIComponent);
