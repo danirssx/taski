@@ -19,15 +19,21 @@ import type { AccessEnvironment } from "../access/team-access.ts";
 import type { InstallationConfig } from "../../config/types.ts";
 import { errorResponse, sameOrigin } from "../http/body.ts";
 import { runtime } from "../worker/runtime.ts";
+import { D1Attachments } from "../storage/d1-attachments.ts";
+import { attachmentDefinitions, AttachmentTools } from "./attachments.ts";
 
 const validator = new CfWorkerJsonSchemaValidator();
 const tools = definitions.map((definition) => ({ ...definition,
   input: fromJsonSchema(definition.inputSchema as JsonSchemaType, validator),
   output: fromJsonSchema(definition.outputSchema as JsonSchemaType, validator),
 }));
+const attachmentTools = attachmentDefinitions.map((definition) => ({ ...definition,
+  input: fromJsonSchema(definition.inputSchema as unknown as JsonSchemaType, validator),
+  output: fromJsonSchema(definition.outputSchema as unknown as JsonSchemaType, validator),
+}));
 const reads = new Set(["get_project", "list_tickets", "get_ticket", "list_activity", "list_areas", "get_summary", "list_horizon", "get_horizon"]);
 
-export async function mcp(request: Request, env: AccessEnvironment, config: InstallationConfig): Promise<Response> {
+export async function mcp(request: Request, env: AccessEnvironment & { ATTACHMENTS?: R2Bucket }, config: InstallationConfig): Promise<Response> {
   try {
     sameOrigin(request);
     const host = new URL(config.project.baseUrl).hostname;
@@ -36,12 +42,14 @@ export async function mcp(request: Request, env: AccessEnvironment, config: Inst
       rejected.headers.set("cache-control", "no-store");
       return rejected;
     }
-    const actor = await new TeamAccess(env, config).authenticate(request, "mcp");
+    const access = new TeamAccess(env, config);
+    const actor = await access.authenticate(request, "mcp");
     const areas = new AreaPlanService(new D1AreaPlanRepository(env.DB), config, runtime);
     const operations = new Operations(new TicketService(new D1TicketRepository(env.DB), config, runtime, () => areas.states()), config,
       areas, new SummaryService(new D1SummaryRepository(env.DB), areas, config, runtime,
         new CalendarService(new D1CalendarRepository(env.DB), areas, config, runtime)),
       new HorizonService(new D1HorizonRepository(env.DB), config, runtime, () => areas.states()));
+    const files = new AttachmentTools(operations.service, new D1Attachments(env.DB), env.ATTACHMENTS, config, () => access.fingerprint());
     const handler = createMcpHandler(() => {
       const server = new McpServer({ name: "taski", version: "0.0.0" }, { instructions: serverInstructions, jsonSchemaValidator: validator });
       for (const tool of tools) {
@@ -53,6 +61,21 @@ export async function mcp(request: Request, env: AccessEnvironment, config: Inst
             const result = await operations.execute(tool.name, input, actor);
             // One payload, without repeating the full JSON in text + structuredContent.
             return { content: [], structuredContent: result };
+          } catch (error) {
+            const code = error instanceof TaskiError ? error.code : "INTERNAL_ERROR";
+            const message = error instanceof TaskiError ? error.message : "The operation could not be confirmed";
+            return { isError: true, content: [{ type: "text", text: JSON.stringify({ error: { code, message } }) }] };
+          }
+        });
+      }
+      for (const tool of attachmentTools) {
+        server.registerTool(tool.name, {
+          description: tool.description, inputSchema: tool.input, outputSchema: tool.output,
+          annotations: { readOnlyHint: tool.readOnly, destructiveHint: false, idempotentHint: tool.readOnly, openWorldHint: false },
+        }, async (input) => {
+          try {
+            const result = await files.execute(tool.name, input, actor);
+            return { content: result.content, structuredContent: result.structured };
           } catch (error) {
             const code = error instanceof TaskiError ? error.code : "INTERNAL_ERROR";
             const message = error instanceof TaskiError ? error.message : "The operation could not be confirmed";
