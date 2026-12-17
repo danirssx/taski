@@ -24,11 +24,11 @@
       "utf8Bytes": 336
     },
     "full_read": {
-      "tokensProxy": 351,
+      "tokensProxy": 356,
       "utf8Bytes": 1058
     },
     "work_read": {
-      "tokensProxy": 295,
+      "tokensProxy": 300,
       "utf8Bytes": 965
     },
     "ordinary_update_receipt": {
@@ -40,19 +40,19 @@
       "utf8Bytes": 135
     },
     "patch_progress_receipt": {
-      "tokensProxy": 74,
+      "tokensProxy": 76,
       "utf8Bytes": 198
     },
     "activity_pages": {
-      "tokensProxy": 525,
+      "tokensProxy": 527,
       "utf8Bytes": 1491
     },
     "recovery_full_read": {
-      "tokensProxy": 484,
+      "tokensProxy": 487,
       "utf8Bytes": 1286
     },
     "older_comments": {
-      "tokensProxy": 262,
+      "tokensProxy": 267,
       "utf8Bytes": 863
     },
     "long_create_input": {
@@ -72,7 +72,7 @@
       "utf8Bytes": 472
     },
     "long_full_read": {
-      "tokensProxy": 10171,
+      "tokensProxy": 10170,
       "utf8Bytes": 46485
     }
   },

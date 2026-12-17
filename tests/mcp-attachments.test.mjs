@@ -37,11 +37,11 @@ const put = (uploadUrl, body, headers = {}) => server.fetch(new URL(uploadUrl).p
 test("an agent attaches a screenshot through an upload link and the next agent can see it", async () => {
   const key = await ticket("Captura del footer");
   const { tools } = await client.listTools();
-  for (const name of ["create_image_upload", "list_attachments", "get_attachment"]) assert(tools.some((tool) => tool.name === name), name);
+  for (const name of ["create_image_upload", "get_attachment"]) assert(tools.some((tool) => tool.name === name), name);
   assert.match(client.getInstructions(), /create_image_upload/);
 
   const link = (await call("create_image_upload", { key, filename: "uv-foot.png" })).structuredContent;
-  assert.equal(link.key, key); assert.equal(link.method, "PUT"); assert.match(link.attachmentId, /^[0-9a-f]{32}$/);
+  assert.equal(link.key, key); assert.match(link.attachmentId, /^[0-9a-f]{32}$/);
   assert.match(link.uploadUrl, /\/api\/v1\/uploads\/[0-9a-f]{64}$/); assert(link.command.includes(link.uploadUrl));
   assert(Date.parse(link.expiresAt) > Date.now());
 
@@ -53,11 +53,11 @@ test("an agent attaches a screenshot through an upload link and the next agent c
   assert.equal((await put(link.uploadUrl, png)).status, 200, "repeating the PUT is idempotent");
   assert.equal((await put(link.uploadUrl, Buffer.concat([png, Buffer.from([0])]))).status, 409, "other bytes on the same link conflict");
 
-  const listed = (await call("list_attachments", { key })).structuredContent;
+  const listed = (await call("get_attachment", { key })).structuredContent;
   assert.equal(listed.enabled, true); assert.deepEqual(listed.items.map((item) => item.name), ["uv-foot.png"]);
 
   const shown = await call("get_attachment", { key, id: link.attachmentId });
-  assert.equal(shown.structuredContent.attachment.contentType, "image/png");
+  assert.equal(shown.structuredContent.items[0].contentType, "image/png");
   assert.deepEqual(shown.content, [{ type: "image", mimeType: "image/png", data: png.toString("base64") }]);
 
   // The web and the API read the same attachment.

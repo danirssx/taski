@@ -16,7 +16,7 @@ El navegador necesita acceso al selector de archivos. Para una foto HEIC, export
 
 ## Usar desde un agente
 
-Un agente conectado por MCP adjunta una captura con `create_image_upload` y sube el archivo con un `PUT` al enlace que recibe, sin el código del equipo. Con `list_attachments` y `get_attachment`, el siguiente agente que tome el ticket ve las capturas. Detalle en [capturas en los tickets](mcp.md#capturas-en-los-tickets).
+Un agente conectado por MCP adjunta una captura con `create_image_upload` y sube el archivo con un `PUT` al enlace que recibe, sin el código del equipo. Con `get_attachment`, el siguiente agente que tome el ticket ve las capturas. Detalle en [capturas en los tickets](mcp.md#capturas-en-los-tickets).
 
 ## Activar por instalación
 

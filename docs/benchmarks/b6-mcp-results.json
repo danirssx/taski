@@ -12,8 +12,8 @@
   "fixtures": "20 create-and-assign calls; fixed epoch in isolated D1 only; no production data",
   "measured": {
     "catalog_with_instructions": {
-      "tokensProxy": 4711,
-      "utf8Bytes": 18635
+      "tokensProxy": 5142,
+      "utf8Bytes": 20350
     },
     "list_20": {
       "tokensProxy": 808,
@@ -25,7 +25,7 @@
     }
   },
   "budgets": {
-    "catalog_with_instructions": 4800,
+    "catalog_with_instructions": 5200,
     "list_20": 1600,
     "create_receipt": 200
   },
@@ -85,6 +85,14 @@
     "save_horizon": {
       "tokensProxy": 256,
       "utf8Bytes": 1002
+    },
+    "create_image_upload": {
+      "tokensProxy": 243,
+      "utf8Bytes": 942
+    },
+    "get_attachment": {
+      "tokensProxy": 172,
+      "utf8Bytes": 683
     }
   },
   "deferred_loading": "per-tool sizes only; see B6-03 client discovery reports; exact model-visible schemas are not exposed",

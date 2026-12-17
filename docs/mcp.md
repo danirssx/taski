@@ -121,13 +121,12 @@ Consulta en la [API](api.md) las vistas, cursores, campos omitidos y recuperaci�
 
 ## Capturas en los tickets
 
-Tres herramientas más, solo de MCP, dejan a un agente adjuntar capturas y verlas: la web y la API ya mueven los bytes directamente ([imágenes y notas de voz](attachments.md)). Un agente no puede meter un archivo en los argumentos de una herramienta sin escribirlo entero como texto. Por eso la subida tiene dos pasos: la herramienta da un enlace y el agente sube el archivo con su propio cliente HTTP.
+Dos herramientas más, solo de MCP, dejan a un agente adjuntar capturas y verlas: la web y la API ya mueven los bytes directamente ([imágenes y notas de voz](attachments.md)). Un agente no puede meter un archivo en los argumentos de una herramienta sin escribirlo entero como texto. Por eso la subida tiene dos pasos: la herramienta da un enlace y el agente sube el archivo con su propio cliente HTTP.
 
 | Herramienta | Entrada y resultado |
 | --- | --- |
 | `create_image_upload` | `key`, `filename` y `contentType` opcional (si falta, se deduce de `.png`, `.jpg` o `.webp`). Devuelve `uploadUrl`, `attachmentId`, `expiresAt` (15 minutos) y un `command` de ejemplo con `curl`. El enlace sirve para un solo ticket, un solo adjunto, ese nombre y ese tipo. |
-| `list_attachments` | `key`; metadatos de las imágenes y notas de voz confirmadas del ticket. |
-| `get_attachment` | `key` e `id`; devuelve la imagen como contenido `image` de MCP, que el agente puede ver, o la nota de voz como `audio`. |
+| `get_attachment` | `key`; lista las imágenes y notas de voz confirmadas del ticket. Con `id` devuelve además ese archivo como contenido `image` de MCP, que el agente puede ver, o la nota de voz como `audio`. |
 
 El `PUT` al enlace no lleva el código del equipo ni cabeceras: el enlace es la credencial, igual que un enlace de [calendario](calendario.md). Solo se guarda el hash del token. Al rotar el código del equipo los enlaces dejan de valer; un enlace vencido, desconocido o de un ticket eliminado responde 404. Los bytes deben coincidir con el tipo del enlace (415 si no). Repetir el mismo `PUT` es seguro, y enviar otros bytes por el mismo enlace da conflicto. El adjunto queda auditado a nombre del agente que pidió el enlace y aparece en la web como cualquier otra imagen.
 
@@ -151,7 +150,7 @@ El SDK responde los errores de protocolo/esquema según MCP. Antes del transport
 
 ## Evidencia y reproducción
 
-`npm run check` ejecuta descubrimiento, las catorce herramientas y las tres de capturas con SDK cliente/servidor 2.4.0 sobre Worker/D1 emulado, en modo legacy y `2026-07-28`. Comprueba lectura cruzada HTTP/MCP, asignación, comentarios, PR, revisión, esquemas inválidos, límites, reintentos, conflictos y rollback de un fallo de auditoría. El Host rechazado se prueba directamente en la frontera porque el harness reescribe esa cabecera.
+`npm run check` ejecuta descubrimiento, las catorce herramientas y las dos de capturas con SDK cliente/servidor 2.4.0 sobre Worker/D1 emulado, en modo legacy y `2026-07-28`. Comprueba lectura cruzada HTTP/MCP, asignación, comentarios, PR, revisión, esquemas inválidos, límites, reintentos, conflictos y rollback de un fallo de auditoría. El Host rechazado se prueba directamente en la frontera porque el harness reescribe esa cabecera.
 
 Para medir catálogo y respuestas recibidos por el SDK, instala también el entorno Python del [experimento B0](../experiments/b0/README.md) y ejecuta:
 
@@ -163,11 +162,11 @@ Sin argumentos imprime una medición nueva. `--write` actualiza el [informe vers
 
 | Artefacto medido | Tokens proxy | Bytes UTF-8 | Presupuesto proxy |
 | --- | --- | --- | --- |
-| `tools/list` completo + instrucciones | 4711 | 18635 | 4800 |
+| `tools/list` completo + instrucciones | 5142 | 20350 | 5200 |
 | Resultado de listar 20 resúmenes | 808 | 2616 | 1600 |
 | Recibo de crear/asignar | 65 | 206 | 200 |
 
-El presupuesto del catálogo subió de 4000 a 4500 tokens al añadir Horizonte (tres herramientas). Sus esquemas de salida usan objetos anidados sueltos para no crecer más. Crear y renombrar tracks amplía `update_area` con `label` y `create: true` en lugar de añadir una herramienta. Subió de 4500 a 4800 con el [calendario](calendario.md): `due` en `create_ticket` y `update_ticket` lleva una descripción del formato para que los agentes no envíen UTC, y `list_tickets` y `get_summary` ganan `dueFrom`, `dueTo`, `order: "due"`, `upcoming` y `overdue`. No se añadió ninguna herramienta.
+El presupuesto del catálogo subió de 4000 a 4500 tokens al añadir Horizonte (tres herramientas). Sus esquemas de salida usan objetos anidados sueltos para no crecer más. Crear y renombrar tracks amplía `update_area` con `label` y `create: true` en lugar de añadir una herramienta. Subió de 4500 a 4800 con el [calendario](calendario.md): `due` en `create_ticket` y `update_ticket` lleva una descripción del formato para que los agentes no envíen UTC, y `list_tickets` y `get_summary` ganan `dueFrom`, `dueTo`, `order: "due"`, `upcoming` y `overdue`. No se añadió ninguna herramienta. Subió de 4800 a 5200 con las [capturas en los tickets](#capturas-en-los-tickets): dos herramientas, porque `get_attachment` lista y devuelve en una sola, con descripciones cortas y la lista de adjuntos como objetos sueltos.
 
 Se usa JSON canónico con claves ordenadas y `tiktoken==0.14.0/o200k_base`, incluyendo los envelopes `content`/`structuredContent` del resultado SDK. Se excluyen IDs JSON-RPC y cabeceras HTTP. El catálogo es el recibido de `tools/list`, con anotaciones y esquemas de salida, no una proyección del contrato B0. El informe incluye tamaños por herramienta; eso no demuestra qué definiciones carga un host con descubrimiento diferido.
 
